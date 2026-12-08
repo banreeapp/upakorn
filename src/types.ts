@@ -26,7 +26,7 @@ export interface MedicalEquipment {
 
 export type LoanStatus = 'pending_approval' | 'approved' | 'delivered' | 'returned' | 'rejected';
 
-export type Subdistrict = 'ดอนพุด' | 'ดงน้อย' | 'บ้านหลวง' | 'ไผ่หลิ่ว';
+export type Subdistrict = 'ดอนพุด' | 'ดงตะงาว' | 'บ้านหลวง' | 'ไผ่หลิ่ว';
 
 export interface LoanRecord {
   id: string;

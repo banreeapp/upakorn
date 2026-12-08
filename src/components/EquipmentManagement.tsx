@@ -60,10 +60,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
 
   const locations = [
     'คลังอุปกรณ์ รพ.ดอนพุด',
-    'รพ.สต.ดอนพุด',
-    'รพ.สต.ดงน้อย',
+    'รพ.สต.บ้านรี',
+    'รพ.สต.ดงตะงาว',
     'รพ.สต.บ้านหลวง',
     'รพ.สต.ไผ่หลิ่ว',
+    'รพ.สต.บ้านหนองมน',
+    'ศูนย์สุขภาพชุมชนดอนพุด',
   ];
 
   const filteredEquipment = useMemo(() => {
