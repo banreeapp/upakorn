@@ -13,6 +13,7 @@ import {
   Stethoscope,
   Crown,
   Key,
+  QrCode,
 } from 'lucide-react';
 import { AppUser } from '../types';
 import { SUPER_ADMIN_UID } from '../services/dbService';
@@ -24,6 +25,7 @@ interface HeaderProps {
   setCurrentUser: React.Dispatch<React.SetStateAction<AppUser>>;
   pendingCount: number;
   onOpenNewLoan: () => void;
+  onOpenScanner: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -33,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   setCurrentUser,
   pendingCount,
   onOpenNewLoan,
+  onOpenScanner,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
@@ -91,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
               ศูนย์บริการยืม-คืนอุปกรณ์การแพทย์
             </span>
             <span className="hidden sm:inline text-teal-100/90 text-[11px]">
-              อ.ดอนพุด จ.สระบุรี (รพ.ดอนพุด • รพ.สต.ดอนพุด • รพ.สต.ดงน้อย • รพ.สต.บ้านหลวง • รพ.สต.ไผ่หลิ่ว)
+              อ.ดอนพุด จ.สระบุรี (รพ.ดอนพุด • รพ.สต.บ้านรี • รพ.สต.ดงตะงาว • รพ.สต.บ้านหลวง • รพ.สต.ไผ่หลิ่ว • รพ.สต.บ้านหนองมน)
             </span>
           </div>
 
@@ -161,11 +164,21 @@ export const Header: React.FC<HeaderProps> = ({
             })}
           </div>
 
-          {/* Right Action: Quick Loan Request & Role Switcher */}
+          {/* Right Action: Scan QR, Quick Loan Request & Role Switcher */}
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={onOpenScanner}
+              className="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl shadow-2xs transition whitespace-nowrap"
+              title="สแกน QR Code อุปกรณ์"
+            >
+              <QrCode className="w-4 h-4 text-teal-700" />
+              <span className="hidden sm:inline">สแกน QR</span>
+            </button>
+
+            <button
               onClick={onOpenNewLoan}
-              className="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-xs transition transform active:scale-95"
+              className="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-xs transition transform active:scale-95 whitespace-nowrap"
             >
               <PlusCircle className="w-4 h-4" />
               <span className="font-medium font-['Prompt']">ยื่นขอยืมอุปกรณ์</span>

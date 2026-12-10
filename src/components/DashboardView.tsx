@@ -17,6 +17,7 @@ import {
   Bed,
   ShieldCheck,
   Building2,
+  QrCode,
 } from 'lucide-react';
 import { formatThaiDate, getDaysRemaining, maskIdCard } from '../utils/pdpa';
 
@@ -26,6 +27,7 @@ interface DashboardViewProps {
   onSelectLoan: (loan: LoanRecord) => void;
   onNavigateTab: (tab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit') => void;
   onOpenNewLoan: () => void;
+  onOpenScanner: () => void;
   currentUser: AppUser;
 }
 
@@ -35,6 +37,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSelectLoan,
   onNavigateTab,
   onOpenNewLoan,
+  onOpenScanner,
 }) => {
   // Metric counts
   const totalEquip = equipment.length;
@@ -54,7 +57,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
 
   // Subdistrict distribution
-  const subdistricts: Subdistrict[] = ['ดอนพุด', 'ดงน้อย', 'บ้านหลวง', 'ไผ่หลิ่ว'];
+  const subdistricts: Subdistrict[] = ['ดอนพุด', 'ดงตะงาว', 'บ้านหลวง', 'ไผ่หลิ่ว'];
   const loansBySubdistrict = subdistricts.map((sub) => {
     const countActive = activeLoans.filter((l) => l.subdistrict === sub).length;
     const countTotal = loans.filter((l) => l.subdistrict === sub).length;
@@ -89,7 +92,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <p className="text-xs sm:text-sm text-teal-100 leading-relaxed max-w-2xl">
             เพื่อการดูแลผู้ป่วยติดเตียง ผู้สูงอายุ และผู้ป่วยระยะฟื้นฟูในชุมชน
-            ทั้ง ๔ ตำบล (ดอนพุด, ดงน้อย, บ้านหลวง, ไผ่หลิ่ว) ยืมง่าย รวดเร็ว ปลอดภัย
+            ทั้ง ๔ ตำบล (ดอนพุด, ดงตะงาว, บ้านหลวง, ไผ่หลิ่ว) ยืมง่าย รวดเร็ว ปลอดภัย
             และเป็นธรรมตามเกณฑ์ความจำเป็นทางการแพทย์
           </p>
 
@@ -100,6 +103,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <HeartHandshake className="w-4 h-4 text-slate-900" />
               <span>ยื่นขอยืมอุปกรณ์ทันที</span>
+            </button>
+            <button
+              onClick={onOpenScanner}
+              className="inline-flex items-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-medium px-4 py-2 text-xs backdrop-blur-xs border border-white/25 transition"
+            >
+              <QrCode className="w-4 h-4 text-amber-300" />
+              <span>สแกน QR อุปกรณ์</span>
             </button>
             <button
               onClick={() => onNavigateTab('equipment')}

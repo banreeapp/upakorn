@@ -46,7 +46,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
   const [patientDiagnosis, setPatientDiagnosis] = useState('ผู้ป่วยติดเตียง หลอดเลือดสมอง (Stroke) แขนขาอ่อนแรง');
   const [patientAddress, setPatientAddress] = useState('12 หมู่ 2');
   const [subdistrict, setSubdistrict] = useState<Subdistrict>('ดอนพุด');
-  const [landmark, setLandmark] = useState('ใกล้ รพ.สต.ดอนพุด เข้าซอยตรงข้ามวัด');
+  const [landmark, setLandmark] = useState('ใกล้ รพ.สต. เข้าซอยตรงข้ามวัด');
 
   // Caregiver / Borrower Info
   const [caregiverName, setCaregiverName] = useState('');
@@ -283,7 +283,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden bg-white font-medium text-slate-800"
                 >
                   <option value="ดอนพุด">ตำบลดอนพุด</option>
-                  <option value="ดงน้อย">ตำบลดงน้อย</option>
+                  <option value="ดงตะงาว">ตำบลดงตะงาว</option>
                   <option value="บ้านหลวง">ตำบลบ้านหลวง</option>
                   <option value="ไผ่หลิ่ว">ตำบลไผ่หลิ่ว</option>
                 </select>

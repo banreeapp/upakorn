@@ -48,7 +48,7 @@ export const LoanManagement: React.FC<LoanManagementProps> = ({
   const [showFullPDPA, setShowFullPDPA] = useState(false);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
 
-  const subdistricts: Subdistrict[] = ['ดอนพุด', 'ดงน้อย', 'บ้านหลวง', 'ไผ่หลิ่ว'];
+  const subdistricts: Subdistrict[] = ['ดอนพุด', 'ดงตะงาว', 'บ้านหลวง', 'ไผ่หลิ่ว'];
 
   // Status counts
   const pendingCount = loans.filter((l) => l.status === 'pending_approval').length;

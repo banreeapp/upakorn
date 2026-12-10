@@ -20,22 +20,31 @@ import {
   Trash2,
   AlertCircle,
   Package,
+  QrCode,
+  Printer,
+  Camera,
 } from 'lucide-react';
 import {
   addEquipment,
   updateEquipment,
   deleteEquipment,
 } from '../services/dbService';
+import { EquipmentQRCodeModal } from './EquipmentQRCodeModal';
+import { BatchQRPrintModal } from './BatchQRPrintModal';
 
 interface EquipmentManagementProps {
   equipment: MedicalEquipment[];
   onBorrowItem: (equipId: string) => void;
+  onOpenScanner: () => void;
+  onQuickInspect: (equipment: MedicalEquipment) => void;
   currentUser: AppUser;
 }
 
 export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   equipment,
   onBorrowItem,
+  onOpenScanner,
+  onQuickInspect,
   currentUser,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -46,6 +55,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   // Modal states
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingItem, setEditingItem] = useState<MedicalEquipment | null>(null);
+  const [qrTargetItem, setQrTargetItem] = useState<MedicalEquipment | null>(null);
+  const [showBatchQRModal, setShowBatchQRModal] = useState(false);
 
   const categories: EquipmentCategory[] = [
     'เตียงผู้ป่วย',
@@ -105,14 +116,35 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 text-xs font-semibold shadow-xs transition transform active:scale-95 self-start sm:self-auto"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>เพิ่มอุปกรณ์ใหม่</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onOpenScanner}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 text-xs font-semibold shadow-2xs transition whitespace-nowrap"
+          >
+            <Camera className="w-4 h-4 text-teal-700" />
+            <span>สแกน QR</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowBatchQRModal(true)}
+            disabled={equipment.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 px-3.5 py-2 text-xs font-semibold shadow-2xs disabled:opacity-50 transition whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4 text-teal-700" />
+            <span>พิมพ์ชุด QR (A4)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 text-xs font-semibold shadow-xs transition transform active:scale-95 whitespace-nowrap"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>เพิ่มอุปกรณ์ใหม่</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -243,6 +275,15 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    onClick={() => setQrTargetItem(item)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[11px] font-semibold transition whitespace-nowrap"
+                    title="สร้างและดาวน์โหลด QR Code อุปกรณ์นี้"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>QR Code</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setEditingItem(item)}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
                     title="แก้ไขข้อมูล"
@@ -313,6 +354,27 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           }}
           categories={categories}
           locations={locations}
+        />
+      )}
+
+      {/* Individual QR Code Modal */}
+      {qrTargetItem && (
+        <EquipmentQRCodeModal
+          equipment={qrTargetItem}
+          onClose={() => setQrTargetItem(null)}
+          onOpenQuickAction={(item) => {
+            setQrTargetItem(null);
+            onQuickInspect(item);
+          }}
+        />
+      )}
+
+      {/* Batch A4 QR Print Modal */}
+      {showBatchQRModal && (
+        <BatchQRPrintModal
+          equipment={equipment}
+          locations={locations}
+          onClose={() => setShowBatchQRModal(false)}
         />
       )}
     </div>

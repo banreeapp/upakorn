@@ -6,7 +6,7 @@
  * ผู้ดูแลระบบสูงสุด (Super Admin): UID qhn0gWsCoAoQkCjfTGEA
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   MedicalEquipment,
   LoanRecord,
@@ -32,6 +32,9 @@ import { AdminManagement } from './components/AdminManagement';
 import { LoanDetailModal } from './components/LoanDetailModal';
 import { LoanAgreementPrint } from './components/LoanAgreementPrint';
 import { NewLoanModal } from './components/NewLoanModal';
+import { QRScannerModal } from './components/QRScannerModal';
+import { EquipmentQuickModal } from './components/EquipmentQuickModal';
+import { EquipmentQRCodeModal } from './components/EquipmentQRCodeModal';
 import {
   Layers,
   FileText,
@@ -68,6 +71,10 @@ export default function App() {
   const [printLoan, setPrintLoan] = useState<LoanRecord | null>(null);
   const [showNewLoanModal, setShowNewLoanModal] = useState(false);
   const [preselectedEquipId, setPreselectedEquipId] = useState<string | undefined>();
+  const [showScannerModal, setShowScannerModal] = useState(false);
+  const [quickEquipId, setQuickEquipId] = useState<string | null>(null);
+  const [quickQrEquip, setQuickQrEquip] = useState<MedicalEquipment | null>(null);
+  const handledDeepLinkRef = useRef(false);
 
   // Initialize and subscribe
   useEffect(() => {
@@ -91,6 +98,32 @@ export default function App() {
     };
   }, []);
 
+  // Resolve QR deep-link (?equipId=... or ?code=...) once equipment loads
+  useEffect(() => {
+    if (handledDeepLinkRef.current || equipment.length === 0) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const equipIdParam = params.get('equipId');
+    const codeParam = params.get('code');
+
+    if (equipIdParam || codeParam) {
+      const matched = equipment.find(
+        (item) =>
+          (equipIdParam && item.id === equipIdParam) ||
+          (codeParam && item.code.toLowerCase() === codeParam.toLowerCase())
+      );
+      handledDeepLinkRef.current = true;
+      if (matched) {
+        setActiveTab('equipment');
+        setQuickEquipId(matched.id);
+      }
+    }
+  }, [equipment]);
+
+  const quickInspectEquip = quickEquipId
+    ? equipment.find((item) => item.id === quickEquipId) || null
+    : null;
+
   const pendingLoansCount = loans.filter((l) => l.status === 'pending_approval').length;
 
   const handleOpenBorrowItem = (equipId: string) => {
@@ -103,6 +136,13 @@ export default function App() {
     setShowNewLoanModal(true);
   };
 
+  const handleCloseQuickEquip = () => {
+    setQuickEquipId(null);
+    if (window.location.search.includes('equipId=') || window.location.search.includes('code=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800">
       {/* Top Header */}
@@ -113,6 +153,7 @@ export default function App() {
         setCurrentUser={setCurrentUser}
         pendingCount={pendingLoansCount}
         onOpenNewLoan={handleOpenNewLoanGeneral}
+        onOpenScanner={() => setShowScannerModal(true)}
       />
 
       {/* Main Container */}
@@ -124,6 +165,7 @@ export default function App() {
             onSelectLoan={(loan) => setSelectedLoan(loan)}
             onNavigateTab={(tab) => setActiveTab(tab)}
             onOpenNewLoan={handleOpenNewLoanGeneral}
+            onOpenScanner={() => setShowScannerModal(true)}
             currentUser={currentUser}
           />
         )}
@@ -142,6 +184,8 @@ export default function App() {
           <EquipmentManagement
             equipment={equipment}
             onBorrowItem={handleOpenBorrowItem}
+            onOpenScanner={() => setShowScannerModal(true)}
+            onQuickInspect={(item) => setQuickEquipId(item.id)}
             currentUser={currentUser}
           />
         )}
@@ -287,6 +331,51 @@ export default function App() {
             setPreselectedEquipId(undefined);
           }}
           currentUser={currentUser}
+        />
+      )}
+
+      {/* QR Scanner Modal */}
+      {showScannerModal && (
+        <QRScannerModal
+          equipment={equipment}
+          onClose={() => setShowScannerModal(false)}
+          onDetectedEquipment={(found) => {
+            setShowScannerModal(false);
+            setQuickEquipId(found.id);
+          }}
+        />
+      )}
+
+      {/* Equipment Quick-Action Modal (from QR Scan / Deep-link) */}
+      {quickInspectEquip && (
+        <EquipmentQuickModal
+          equipment={quickInspectEquip}
+          loans={loans}
+          onClose={handleCloseQuickEquip}
+          onBorrowItem={(equipId) => {
+            handleCloseQuickEquip();
+            handleOpenBorrowItem(equipId);
+          }}
+          onOpenLoanDetail={(loan) => {
+            handleCloseQuickEquip();
+            setSelectedLoan(loan);
+          }}
+          onOpenQRCode={(item) => {
+            handleCloseQuickEquip();
+            setQuickQrEquip(item);
+          }}
+        />
+      )}
+
+      {/* Individual QR Code Modal (triggered from Quick-Action) */}
+      {quickQrEquip && (
+        <EquipmentQRCodeModal
+          equipment={quickQrEquip}
+          onClose={() => setQuickQrEquip(null)}
+          onOpenQuickAction={(item) => {
+            setQuickQrEquip(null);
+            setQuickEquipId(item.id);
+          }}
         />
       )}
     </div>
