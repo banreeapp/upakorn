@@ -1,16 +1,19 @@
 import React from 'react';
-import { LoanRecord } from '../types';
+import { LoanRecord, SystemSettings } from '../types';
+import { DEFAULT_SYSTEM_SETTINGS } from '../services/dbService';
 import { formatThaiDate, formatIdCard, formatPhone } from '../utils/pdpa';
 import { Printer, X } from 'lucide-react';
 
 interface LoanAgreementPrintProps {
   loan: LoanRecord;
   onClose: () => void;
+  systemSettings?: SystemSettings;
 }
 
 export const LoanAgreementPrint: React.FC<LoanAgreementPrintProps> = ({
   loan,
   onClose,
+  systemSettings = DEFAULT_SYSTEM_SETTINGS,
 }) => {
   const handlePrint = () => {
     window.print();
@@ -52,10 +55,10 @@ export const LoanAgreementPrint: React.FC<LoanAgreementPrintProps> = ({
               สัญญายืมและใบส่งมอบอุปกรณ์การแพทย์เพื่อการฟื้นฟูสมรรถภาพ
             </h1>
             <h2 className="text-sm font-medium text-slate-700">
-              ศูนย์บริการยืม-คืนอุปกรณ์การแพทย์ อำเภอดอนพุด จังหวัดสระบุรี
+              {systemSettings.organizationName}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              (โรงพยาบาลดอนพุด ร่วมกับ สำนักงานสาธารณสุขอำเภอดอนพุด และ รพ.สต. ในพื้นที่)
+              ({systemSettings.serviceNetworkLabel})
             </p>
           </div>
 
@@ -187,7 +190,7 @@ export const LoanAgreementPrint: React.FC<LoanAgreementPrintProps> = ({
 
           {/* Footer */}
           <div className="mt-8 text-center text-[10px] text-slate-400 border-t border-slate-200 pt-2">
-            ระบบยืมคืนอุปกรณ์ อ.ดอนพุด • บันทึกผ่านระบบคลาวด์ Firebase (Project: upakorn-b68e3)
+            {systemSettings.appName} • บันทึกผ่านระบบคลาวด์ Firebase (Project: upakorn-b68e3)
           </div>
         </div>
       </div>

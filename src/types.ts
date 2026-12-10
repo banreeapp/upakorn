@@ -17,6 +17,7 @@ export interface MedicalEquipment {
   category: EquipmentCategory;
   status: EquipmentStatus;
   serialNumber?: string;
+  unitValue?: number;
   condition: string;
   location: string;
   notes?: string;
@@ -106,3 +107,18 @@ export interface AppUser {
   department: string;
   isSuperAdmin?: boolean;
 }
+
+export interface SystemSettings {
+  id: string;
+  appName: string;
+  appSubtitle: string;
+  organizationName: string;
+  serviceNetworkLabel: string;
+  welcomeDescription: string;
+  contactPhone: string;
+  defaultLoanDays: number;
+  locations: string[];
+  updatedAt: string;
+  updatedBy?: string;
+}
+

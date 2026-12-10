@@ -13,14 +13,17 @@ import {
   AuditLog,
   AdminRecord,
   AppUser,
+  SystemSettings,
 } from './types';
 import {
   subscribeToEquipment,
   subscribeToLoans,
   subscribeToAuditLogs,
   subscribeToAdmins,
+  subscribeToSystemSettings,
   seedInitialEquipmentIfEmpty,
   SUPER_ADMIN_UID,
+  DEFAULT_SYSTEM_SETTINGS,
 } from './services/dbService';
 import { testConnection } from './firebase';
 import { Header } from './components/Header';
@@ -35,6 +38,7 @@ import { NewLoanModal } from './components/NewLoanModal';
 import { QRScannerModal } from './components/QRScannerModal';
 import { EquipmentQuickModal } from './components/EquipmentQuickModal';
 import { EquipmentQRCodeModal } from './components/EquipmentQRCodeModal';
+import { MonthlyReportPrintModal } from './components/MonthlyReportPrintModal';
 import {
   Layers,
   FileText,
@@ -56,6 +60,7 @@ export default function App() {
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
 
   // Current session user initialized with Super Administrator credentials
   const [currentUser, setCurrentUser] = useState<AppUser>({
@@ -74,6 +79,7 @@ export default function App() {
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [quickEquipId, setQuickEquipId] = useState<string | null>(null);
   const [quickQrEquip, setQuickQrEquip] = useState<MedicalEquipment | null>(null);
+  const [showMonthlyReportModal, setShowMonthlyReportModal] = useState(false);
   const handledDeepLinkRef = useRef(false);
 
   // Initialize and subscribe
@@ -89,12 +95,14 @@ export default function App() {
     const unsubLoans = subscribeToLoans((items) => setLoans(items));
     const unsubLogs = subscribeToAuditLogs((items) => setAuditLogs(items));
     const unsubAdmins = subscribeToAdmins((items) => setAdmins(items));
+    const unsubSettings = subscribeToSystemSettings((settings) => setSystemSettings(settings));
 
     return () => {
       unsubEquip();
       unsubLoans();
       unsubLogs();
       unsubAdmins();
+      unsubSettings();
     };
   }, []);
 
@@ -154,10 +162,15 @@ export default function App() {
         pendingCount={pendingLoansCount}
         onOpenNewLoan={handleOpenNewLoanGeneral}
         onOpenScanner={() => setShowScannerModal(true)}
+        systemSettings={systemSettings}
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 pb-24 lg:pb-12">
+      <main
+        className={`${
+          showMonthlyReportModal || Boolean(printLoan) ? 'no-print ' : ''
+        }flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 pb-24 lg:pb-12`}
+      >
         {activeTab === 'overview' && (
           <DashboardView
             equipment={equipment}
@@ -166,7 +179,9 @@ export default function App() {
             onNavigateTab={(tab) => setActiveTab(tab)}
             onOpenNewLoan={handleOpenNewLoanGeneral}
             onOpenScanner={() => setShowScannerModal(true)}
+            onOpenMonthlyReport={() => setShowMonthlyReportModal(true)}
             currentUser={currentUser}
+            systemSettings={systemSettings}
           />
         )}
 
@@ -176,6 +191,7 @@ export default function App() {
             onSelectLoan={(loan) => setSelectedLoan(loan)}
             onOpenNewLoan={handleOpenNewLoanGeneral}
             onOpenPrint={(loan) => setPrintLoan(loan)}
+            onOpenMonthlyReport={() => setShowMonthlyReportModal(true)}
             currentUser={currentUser}
           />
         )}
@@ -187,6 +203,7 @@ export default function App() {
             onOpenScanner={() => setShowScannerModal(true)}
             onQuickInspect={(item) => setQuickEquipId(item.id)}
             currentUser={currentUser}
+            locations={systemSettings.locations}
           />
         )}
 
@@ -199,6 +216,7 @@ export default function App() {
             onSetCurrentUser={setCurrentUser}
             equipment={equipment}
             loans={loans}
+            systemSettings={systemSettings}
           />
         )}
       </main>
@@ -272,10 +290,10 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div>
             <p className="font-semibold text-slate-800 font-['Prompt']">
-              ระบบยืมคืนอุปกรณ์การแพทย์ อำเภอดอนพุด จังหวัดสระบุรี
+              {systemSettings.appName} · {systemSettings.organizationName}
             </p>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              ศูนย์บริการเพื่อการฟื้นฟูสมรรถภาพในชุมชน • รพ.ดอนพุด ร่วมกับ สำนักงานสาธารณสุขอำเภอดอนพุด และ รพ.สต. ๔ ตำบล
+              {systemSettings.serviceNetworkLabel}
             </p>
           </div>
 
@@ -294,7 +312,7 @@ export default function App() {
             </span>
             <span className="inline-flex items-center gap-1 text-slate-600">
               <Phone className="w-3 h-3 text-slate-400" />
-              โทร 036-395-xxx
+              โทร {systemSettings.contactPhone}
             </span>
           </div>
         </div>
@@ -318,6 +336,7 @@ export default function App() {
         <LoanAgreementPrint
           loan={printLoan}
           onClose={() => setPrintLoan(null)}
+          systemSettings={systemSettings}
         />
       )}
 
@@ -331,6 +350,7 @@ export default function App() {
             setPreselectedEquipId(undefined);
           }}
           currentUser={currentUser}
+          systemSettings={systemSettings}
         />
       )}
 
@@ -376,6 +396,17 @@ export default function App() {
             setQuickQrEquip(null);
             setQuickEquipId(item.id);
           }}
+        />
+      )}
+
+      {/* Monthly Valuation & Loan Summary Report Print/PDF Modal */}
+      {showMonthlyReportModal && (
+        <MonthlyReportPrintModal
+          equipment={equipment}
+          loans={loans}
+          systemSettings={systemSettings}
+          currentUser={currentUser}
+          onClose={() => setShowMonthlyReportModal(false)}
         />
       )}
     </div>

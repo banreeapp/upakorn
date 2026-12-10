@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { MedicalEquipment, Subdistrict, AppUser } from '../types';
-import { createLoanRequest } from '../services/dbService';
+import { MedicalEquipment, Subdistrict, AppUser, SystemSettings } from '../types';
+import { createLoanRequest, DEFAULT_SYSTEM_SETTINGS } from '../services/dbService';
 import {
   X,
   PlusCircle,
@@ -20,6 +20,7 @@ interface NewLoanModalProps {
   preselectedEquipmentId?: string;
   onClose: () => void;
   currentUser: AppUser;
+  systemSettings?: SystemSettings;
 }
 
 export const NewLoanModal: React.FC<NewLoanModalProps> = ({
@@ -27,6 +28,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
   preselectedEquipmentId,
   onClose,
   currentUser,
+  systemSettings = DEFAULT_SYSTEM_SETTINGS,
 }) => {
   // Available equipment list
   const availableEquipment = equipment.filter(
@@ -57,7 +59,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
   // Dates
   const today = new Date().toISOString().split('T')[0];
   const defaultReturn = new Date();
-  defaultReturn.setMonth(defaultReturn.getMonth() + 3);
+  defaultReturn.setDate(defaultReturn.getDate() + (systemSettings.defaultLoanDays || 90));
   const defaultReturnStr = defaultReturn.toISOString().split('T')[0];
 
   const [requestDate, setRequestDate] = useState(today);
@@ -155,7 +157,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
                 แบบฟอร์มยื่นขอยืมอุปกรณ์การแพทย์
               </h2>
               <p className="text-xs text-slate-500">
-                เครือข่ายบริการสุขภาพ อำเภอดอนพุด จังหวัดสระบุรี
+                {systemSettings.organizationName}
               </p>
             </div>
           </div>

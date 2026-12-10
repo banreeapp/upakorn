@@ -11,6 +11,7 @@
         "category": { "type": "string", "maxLength": 50 },
         "status": { "type": "string", "enum": ["available", "borrowed", "maintenance", "reserved"] },
         "serialNumber": { "type": "string", "maxLength": 100 },
+        "unitValue": { "type": "number", "description": "Estimated equipment unit value in THB" },
         "condition": { "type": "string", "maxLength": 100 },
         "location": { "type": "string", "maxLength": 150 },
         "notes": { "type": "string", "maxLength": 500 },
@@ -37,7 +38,7 @@
         "patientGender": { "type": "string", "maxLength": 20 },
         "patientDiagnosis": { "type": "string", "maxLength": 300 },
         "patientAddress": { "type": "string", "maxLength": 300 },
-        "subdistrict": { "type": "string", "enum": ["ดอนพุด", "ดงน้อย", "บ้านหลวง", "ไผ่หลิ่ว"] },
+        "subdistrict": { "type": "string", "enum": ["ดอนพุด", "ดงตะงาว", "บ้านหลวง", "ไผ่หลิ่ว"] },
         "caregiverName": { "type": "string", "maxLength": 150 },
         "caregiverRelation": { "type": "string", "maxLength": 80 },
         "caregiverPhone": { "type": "string", "maxLength": 30 },
@@ -88,6 +89,25 @@
         "assignedAt": { "type": "string" }
       },
       "required": ["uid", "role"]
+    },
+    "systemSettings": {
+      "title": "SystemSettings",
+      "description": "Editable system configuration and organization metadata managed by administrators",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 50 },
+        "appName": { "type": "string", "maxLength": 150 },
+        "appSubtitle": { "type": "string", "maxLength": 250 },
+        "organizationName": { "type": "string", "maxLength": 200 },
+        "serviceNetworkLabel": { "type": "string", "maxLength": 300 },
+        "welcomeDescription": { "type": "string", "maxLength": 600 },
+        "contactPhone": { "type": "string", "maxLength": 60 },
+        "defaultLoanDays": { "type": "number" },
+        "locations": { "type": "array" },
+        "updatedAt": { "type": "string" },
+        "updatedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "appName", "organizationName", "defaultLoanDays", "locations", "updatedAt"]
     }
   },
   "firestore": {
@@ -106,6 +126,10 @@
     "/auditLogs/{logId}": {
       "schema": { "$ref": "auditLog" },
       "description": "Audit trail logs for administrative and security tracking"
+    },
+    "/systemSettings/{settingId}": {
+      "schema": { "$ref": "systemSettings" },
+      "description": "System-wide configuration and storage locations editable by administrators"
     }
   }
 }

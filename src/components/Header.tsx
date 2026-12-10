@@ -15,8 +15,8 @@ import {
   Key,
   QrCode,
 } from 'lucide-react';
-import { AppUser } from '../types';
-import { SUPER_ADMIN_UID } from '../services/dbService';
+import { AppUser, SystemSettings } from '../types';
+import { SUPER_ADMIN_UID, DEFAULT_SYSTEM_SETTINGS } from '../services/dbService';
 
 interface HeaderProps {
   activeTab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit' | 'admin';
@@ -26,6 +26,7 @@ interface HeaderProps {
   pendingCount: number;
   onOpenNewLoan: () => void;
   onOpenScanner: () => void;
+  systemSettings?: SystemSettings;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -36,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
   pendingCount,
   onOpenNewLoan,
   onOpenScanner,
+  systemSettings = DEFAULT_SYSTEM_SETTINGS,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
@@ -94,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
               ศูนย์บริการยืม-คืนอุปกรณ์การแพทย์
             </span>
             <span className="hidden sm:inline text-teal-100/90 text-[11px]">
-              อ.ดอนพุด จ.สระบุรี (รพ.ดอนพุด • รพ.สต.บ้านรี • รพ.สต.ดงตะงาว • รพ.สต.บ้านหลวง • รพ.สต.ไผ่หลิ่ว • รพ.สต.บ้านหนองมน)
+              {systemSettings.serviceNetworkLabel}
             </span>
           </div>
 
@@ -125,14 +127,14 @@ export const Header: React.FC<HeaderProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg sm:text-xl font-bold text-slate-800 tracking-tight font-['Prompt']">
-                  ระบบยืมคืนอุปกรณ์ อ.ดอนพุด
+                  {systemSettings.appName}
                 </h1>
                 <span className="hidden md:inline-block bg-teal-100 text-teal-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
                   v2.0 Realtime
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-normal hidden sm:block">
-                บริหารจัดการการยืม การอนุมัติ การส่งมอบ และการรับคืนอุปกรณ์การแพทย์
+                {systemSettings.appSubtitle}
               </p>
             </div>
           </div>

@@ -4,7 +4,9 @@ import {
   LoanRecord,
   Subdistrict,
   AppUser,
+  SystemSettings,
 } from '../types';
+import { DEFAULT_SYSTEM_SETTINGS } from '../services/dbService';
 import {
   Clock,
   CheckCircle2,
@@ -18,8 +20,10 @@ import {
   ShieldCheck,
   Building2,
   QrCode,
+  FileBarChart2,
 } from 'lucide-react';
 import { formatThaiDate, getDaysRemaining, maskIdCard } from '../utils/pdpa';
+import { DashboardCharts } from './DashboardCharts';
 
 interface DashboardViewProps {
   equipment: MedicalEquipment[];
@@ -28,7 +32,9 @@ interface DashboardViewProps {
   onNavigateTab: (tab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit') => void;
   onOpenNewLoan: () => void;
   onOpenScanner: () => void;
+  onOpenMonthlyReport?: () => void;
   currentUser: AppUser;
+  systemSettings?: SystemSettings;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -38,6 +44,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateTab,
   onOpenNewLoan,
   onOpenScanner,
+  onOpenMonthlyReport,
+  systemSettings = DEFAULT_SYSTEM_SETTINGS,
 }) => {
   // Metric counts
   const totalEquip = equipment.length;
@@ -83,17 +91,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="relative z-10 max-w-3xl space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>เครือข่ายบริการสุขภาพอำเภอดอนพุด จังหวัดสระบุรี</span>
+            <span>{systemSettings.organizationName}</span>
           </div>
 
           <h2 className="text-xl sm:text-3xl font-bold tracking-tight font-['Prompt']">
-            ระบบยืมคืนอุปกรณ์การแพทย์ อ.ดอนพุด
+            {systemSettings.appName}
           </h2>
 
           <p className="text-xs sm:text-sm text-teal-100 leading-relaxed max-w-2xl">
-            เพื่อการดูแลผู้ป่วยติดเตียง ผู้สูงอายุ และผู้ป่วยระยะฟื้นฟูในชุมชน
-            ทั้ง ๔ ตำบล (ดอนพุด, ดงตะงาว, บ้านหลวง, ไผ่หลิ่ว) ยืมง่าย รวดเร็ว ปลอดภัย
-            และเป็นธรรมตามเกณฑ์ความจำเป็นทางการแพทย์
+            {systemSettings.welcomeDescription}
           </p>
 
           <div className="pt-2 flex flex-wrap gap-3">
@@ -118,6 +124,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Bed className="w-4 h-4 text-teal-200" />
               <span>ดูคลังอุปกรณ์ที่ว่าง ({availableEquip} ชิ้น)</span>
             </button>
+            {onOpenMonthlyReport && (
+              <button
+                type="button"
+                onClick={onOpenMonthlyReport}
+                className="inline-flex items-center gap-2 rounded-xl bg-white text-teal-900 hover:bg-teal-50 font-semibold px-4 py-2 text-xs shadow-sm transition"
+              >
+                <FileBarChart2 className="w-4 h-4 text-teal-700" />
+                <span>พิมพ์รายงานประจำเดือน (PDF)</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -256,6 +272,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Monthly & Category Borrow-Return Statistics Charts */}
+      <DashboardCharts
+        loans={loans}
+        equipment={equipment}
+        onOpenNewLoan={onOpenNewLoan}
+        onNavigateTab={onNavigateTab}
+      />
 
       {/* Grid: Don Phut Subdistricts & Equipment Category Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

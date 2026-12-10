@@ -24,14 +24,20 @@ import {
   EyeOff,
   PenTool,
   RotateCcw,
-  Sparkles,
+  Edit2,
+  Trash2,
+  Save,
 } from 'lucide-react';
 import {
   approveLoan,
   rejectLoan,
   deliverEquipment,
   returnEquipment,
+  updateLoanRecord,
+  deleteLoanRecord,
+  SUPER_ADMIN_UID,
 } from '../services/dbService';
+import { Subdistrict } from '../types';
 import { SignaturePad } from './SignaturePad';
 import confetti from 'canvas-confetti';
 
@@ -81,6 +87,31 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Admin Edit & Delete states
+  const isAdmin =
+    currentUser.role === 'super_admin' ||
+    currentUser.role === 'admin' ||
+    currentUser.uid === SUPER_ADMIN_UID;
+  const [showAdminEditDialog, setShowAdminEditDialog] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const [editPatientName, setEditPatientName] = useState(loan.patientName);
+  const [editPatientIdCard, setEditPatientIdCard] = useState(loan.patientIdCard);
+  const [editPatientAge, setEditPatientAge] = useState<number>(loan.patientAge);
+  const [editPatientGender, setEditPatientGender] = useState<'ชาย' | 'หญิง'>(loan.patientGender);
+  const [editPatientDiagnosis, setEditPatientDiagnosis] = useState(loan.patientDiagnosis);
+  const [editPatientAddress, setEditPatientAddress] = useState(loan.patientAddress);
+  const [editSubdistrict, setEditSubdistrict] = useState<Subdistrict>(loan.subdistrict);
+  const [editLandmark, setEditLandmark] = useState(loan.landmark || '');
+  const [editCaregiverName, setEditCaregiverName] = useState(loan.caregiverName);
+  const [editCaregiverRelation, setEditCaregiverRelation] = useState(loan.caregiverRelation);
+  const [editCaregiverPhone, setEditCaregiverPhone] = useState(loan.caregiverPhone);
+  const [editCaregiverIdCard, setEditCaregiverIdCard] = useState(loan.caregiverIdCard);
+  const [editRequestDate, setEditRequestDate] = useState(loan.requestDate);
+  const [editExpectedReturnDate, setEditExpectedReturnDate] = useState(loan.expectedReturnDate);
+  const [editPurposeNotes, setEditPurposeNotes] = useState(loan.purposeNotes || '');
+  const [editStatus, setEditStatus] = useState<LoanRecord['status']>(loan.status);
 
   const daysCheck = getDaysRemaining(loan.expectedReturnDate);
 
@@ -168,6 +199,88 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
     }
   };
 
+  const handleOpenAdminEdit = () => {
+    setEditPatientName(loan.patientName);
+    setEditPatientIdCard(loan.patientIdCard);
+    setEditPatientAge(loan.patientAge);
+    setEditPatientGender(loan.patientGender);
+    setEditPatientDiagnosis(loan.patientDiagnosis);
+    setEditPatientAddress(loan.patientAddress);
+    setEditSubdistrict(loan.subdistrict);
+    setEditLandmark(loan.landmark || '');
+    setEditCaregiverName(loan.caregiverName);
+    setEditCaregiverRelation(loan.caregiverRelation);
+    setEditCaregiverPhone(loan.caregiverPhone);
+    setEditCaregiverIdCard(loan.caregiverIdCard);
+    setEditRequestDate(loan.requestDate);
+    setEditExpectedReturnDate(loan.expectedReturnDate);
+    setEditPurposeNotes(loan.purposeNotes || '');
+    setEditStatus(loan.status);
+    setErrorMessage('');
+    setShowAdminEditDialog(true);
+  };
+
+  const handleSaveAdminEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPatientId = editPatientIdCard.replace(/\D/g, '');
+    if (!editPatientName.trim() || !editCaregiverName.trim()) {
+      setErrorMessage('กรุณากรอกชื่อผู้ป่วยและชื่อผู้ยืมให้ครบถ้วน');
+      return;
+    }
+    if (cleanPatientId.length !== 13) {
+      setErrorMessage('เลขบัตรประชาชนผู้ป่วยต้องมี 13 หลัก');
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMessage('');
+    try {
+      await updateLoanRecord(
+        loan.id,
+        loan,
+        {
+          patientName: editPatientName.trim(),
+          patientIdCard: cleanPatientId,
+          patientAge: Number(editPatientAge) || 60,
+          patientGender: editPatientGender,
+          patientDiagnosis: editPatientDiagnosis.trim(),
+          patientAddress: editPatientAddress.trim(),
+          subdistrict: editSubdistrict,
+          landmark: editLandmark.trim(),
+          caregiverName: editCaregiverName.trim(),
+          caregiverRelation: editCaregiverRelation.trim(),
+          caregiverPhone: editCaregiverPhone.trim(),
+          caregiverIdCard: editCaregiverIdCard.replace(/\D/g, ''),
+          requestDate: editRequestDate,
+          expectedReturnDate: editExpectedReturnDate,
+          purposeNotes: editPurposeNotes.trim(),
+          status: editStatus,
+        },
+        currentUser.name
+      );
+      setShowAdminEditDialog(false);
+      onClose();
+    } catch (err) {
+      setErrorMessage('ไม่สามารถแก้ไขข้อมูลได้: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteLoan = async () => {
+    setIsLoading(true);
+    setErrorMessage('');
+    try {
+      await deleteLoanRecord(loan, currentUser.name);
+      setShowDeleteConfirm(false);
+      onClose();
+    } catch (err) {
+      setErrorMessage('ไม่สามารถลบรายการได้: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Step tracker active index
   const getStepIndex = (status: LoanRecord['status']) => {
     switch (status) {
@@ -208,6 +321,28 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenAdminEdit}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100 transition"
+                  title="แก้ไขข้อมูลคำขอ ผู้ป่วย และสถานะ (ผู้ดูแลระบบ)"
+                >
+                  <Edit2 className="w-3.5 h-3.5 text-amber-700" />
+                  <span className="hidden sm:inline">แก้ไขข้อมูล</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 shadow-2xs hover:bg-rose-50 transition"
+                  title="ลบรายการคำขอนี้ (ผู้ดูแลระบบ)"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">ลบรายการ</span>
+                </button>
+              </>
+            )}
             <button
               onClick={() => onOpenPrint(loan)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50 transition"
@@ -948,6 +1083,264 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
                 className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs disabled:opacity-50"
               >
                 {isLoading ? 'กำลังบันทึก...' : 'ยืนยันรับคืนอุปกรณ์'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Edit Loan Dialog */}
+      {showAdminEditDialog && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-800 font-['Prompt']">
+                  แก้ไขข้อมูลคำขอยืม-คืน (ผู้ดูแลระบบ)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  เลขคำขอ <span className="font-mono font-semibold">{loan.requestNo}</span> · {loan.equipmentName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdminEditDialog(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {errorMessage && (
+              <div className="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveAdminEdit} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">
+                    ชื่อ-นามสกุล ผู้ป่วย: <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editPatientName}
+                    onChange={(e) => setEditPatientName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">
+                    เลขบัตรประชาชนผู้ป่วย (13 หลัก): <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={17}
+                    value={editPatientIdCard}
+                    onChange={(e) => setEditPatientIdCard(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">อายุ (ปี):</label>
+                  <input
+                    type="number"
+                    value={editPatientAge}
+                    onChange={(e) => setEditPatientAge(Number(e.target.value) || 0)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">เพศ:</label>
+                  <select
+                    value={editPatientGender}
+                    onChange={(e) => setEditPatientGender(e.target.value as 'ชาย' | 'หญิง')}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white focus:border-teal-500 focus:outline-hidden"
+                  >
+                    <option value="ชาย">ชาย</option>
+                    <option value="หญิง">หญิง</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">ตำบล:</label>
+                  <select
+                    value={editSubdistrict}
+                    onChange={(e) => setEditSubdistrict(e.target.value as Subdistrict)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white focus:border-teal-500 focus:outline-hidden"
+                  >
+                    <option value="ดอนพุด">ตำบลดอนพุด</option>
+                    <option value="ดงตะงาว">ตำบลดงตะงาว</option>
+                    <option value="บ้านหลวง">ตำบลบ้านหลวง</option>
+                    <option value="ไผ่หลิ่ว">ตำบลไผ่หลิ่ว</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">ที่อยู่:</label>
+                  <input
+                    type="text"
+                    value={editPatientAddress}
+                    onChange={(e) => setEditPatientAddress(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="font-medium text-slate-700 block mb-1">จุดสังเกต / ที่ใกล้เคียง:</label>
+                  <input
+                    type="text"
+                    value={editLandmark}
+                    onChange={(e) => setEditLandmark(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="font-medium text-slate-700 block mb-1">การวินิจฉัยโรค:</label>
+                  <input
+                    type="text"
+                    value={editPatientDiagnosis}
+                    onChange={(e) => setEditPatientDiagnosis(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">
+                    ชื่อผู้ยืม / ญาติผู้ดูแล: <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editCaregiverName}
+                    onChange={(e) => setEditCaregiverName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">ความสัมพันธ์:</label>
+                  <input
+                    type="text"
+                    value={editCaregiverRelation}
+                    onChange={(e) => setEditCaregiverRelation(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">เบอร์โทรศัพท์:</label>
+                  <input
+                    type="text"
+                    value={editCaregiverPhone}
+                    onChange={(e) => setEditCaregiverPhone(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">เลขบัตรประชาชนผู้ยืม:</label>
+                  <input
+                    type="text"
+                    maxLength={17}
+                    value={editCaregiverIdCard}
+                    onChange={(e) => setEditCaregiverIdCard(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">วันที่ยื่นคำขอ:</label>
+                  <input
+                    type="date"
+                    value={editRequestDate}
+                    onChange={(e) => setEditRequestDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">กำหนดส่งคืน:</label>
+                  <input
+                    type="date"
+                    value={editExpectedReturnDate}
+                    onChange={(e) => setEditExpectedReturnDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">สถานะคำขอ:</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as LoanRecord['status'])}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white focus:border-teal-500 focus:outline-hidden"
+                  >
+                    <option value="pending_approval">รออนุมัติ</option>
+                    <option value="approved">อนุมัติแล้ว-รอส่งมอบ</option>
+                    <option value="delivered">ส่งมอบแล้ว-กำลังใช้งาน</option>
+                    <option value="returned">รับคืนเข้าคลังแล้ว</option>
+                    <option value="rejected">ไม่อนุมัติ</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="font-medium text-slate-700 block mb-1">วัตถุประสงค์ / หมายเหตุ:</label>
+                  <input
+                    type="text"
+                    value={editPurposeNotes}
+                    onChange={(e) => setEditPurposeNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminEditDialog(false)}
+                  className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-100"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isLoading ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Delete Confirmation Dialog */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 className="text-base font-bold text-rose-700 font-['Prompt']">
+              ยืนยันการลบรายการยืม-คืน
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              ต้องการลบรายการคำขอเลขที่ <strong className="font-mono">{loan.requestNo}</strong> ({loan.patientName} · {loan.equipmentCode}) ออกจากระบบหรือไม่? การลบนี้จะคืนสถานะอุปกรณ์ให้พร้อมยืมและบันทึกประวัติในระบบตรวจสอบ
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                className="px-4 py-2 text-xs font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-100"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={handleDeleteLoan}
+                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-xs disabled:opacity-50"
+              >
+                {isLoading ? 'กำลังลบ...' : 'ยืนยันลบรายการ'}
               </button>
             </div>
           </div>

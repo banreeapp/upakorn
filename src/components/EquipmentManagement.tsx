@@ -38,6 +38,7 @@ interface EquipmentManagementProps {
   onOpenScanner: () => void;
   onQuickInspect: (equipment: MedicalEquipment) => void;
   currentUser: AppUser;
+  locations?: string[];
 }
 
 export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
@@ -46,6 +47,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   onOpenScanner,
   onQuickInspect,
   currentUser,
+  locations: locationsProp,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -69,7 +71,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     'อุปกรณ์อื่นๆ',
   ];
 
-  const locations = [
+  const defaultLocations = [
     'คลังอุปกรณ์ รพ.ดอนพุด',
     'รพ.สต.บ้านรี',
     'รพ.สต.ดงตะงาว',
@@ -78,6 +80,15 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     'รพ.สต.บ้านหนองมน',
     'ศูนย์สุขภาพชุมชนดอนพุด',
   ];
+
+  const locations = useMemo(() => {
+    const base = locationsProp && locationsProp.length > 0 ? locationsProp : defaultLocations;
+    const set = new Set(base);
+    equipment.forEach((item) => {
+      if (item.location) set.add(item.location);
+    });
+    return Array.from(set);
+  }, [locationsProp, equipment]);
 
   const filteredEquipment = useMemo(() => {
     return equipment.filter((item) => {
@@ -257,9 +268,16 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                       S/N: {item.serialNumber}
                     </div>
                   )}
-                  <div className="flex items-center gap-1 text-[11px] text-slate-600 pt-0.5">
-                    <MapPin className="w-3 h-3 text-teal-600 shrink-0" />
-                    <span>{item.location}</span>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1 text-[11px] text-slate-600 min-w-0">
+                      <MapPin className="w-3 h-3 text-teal-600 shrink-0" />
+                      <span className="truncate">{item.location}</span>
+                    </div>
+                    {typeof item.unitValue === 'number' && item.unitValue > 0 && (
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-teal-800 shrink-0">
+                        ฿{item.unitValue.toLocaleString('th-TH')}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -442,25 +460,31 @@ const EquipmentFormModal: React.FC<EquipmentFormModalProps> = ({
     initialData?.status || 'available'
   );
   const [serialNumber, setSerialNumber] = useState(initialData?.serialNumber || '');
+  const [unitValue, setUnitValue] = useState<string>(
+    initialData?.unitValue !== undefined ? String(initialData.unitValue) : ''
+  );
   const [condition, setCondition] = useState(initialData?.condition || 'สมบูรณ์พร้อมใช้ ผ่านการฆ่าเชื้อ');
-  const [location, setLocation] = useState(initialData?.location || 'คลังอุปกรณ์ รพ.ดอนพุด');
+  const [location, setLocation] = useState(
+    initialData?.location || locations[0] || 'คลังอุปกรณ์ รพ.ดอนพุด'
+  );
   const [notes, setNotes] = useState(initialData?.notes || '');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !name.trim()) {
-      alert('กรุณากรอกรหัสและชื่ออุปกรณ์');
       return;
     }
     setIsLoading(true);
     try {
+      const parsedValue = Number(unitValue);
       await onSubmit({
         code: code.trim(),
         name: name.trim(),
         category,
         status,
         serialNumber: serialNumber.trim(),
+        unitValue: Number.isFinite(parsedValue) && parsedValue >= 0 ? parsedValue : 0,
         condition: condition.trim(),
         location: location.trim(),
         notes: notes.trim(),
@@ -584,6 +608,21 @@ const EquipmentFormModal: React.FC<EquipmentFormModalProps> = ({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="font-medium text-slate-700 block mb-1">
+              มูลค่าครุภัณฑ์โดยประมาณ (บาท):
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={unitValue}
+              onChange={(e) => setUnitValue(e.target.value)}
+              placeholder="เช่น 14500 (ใช้คำนวณรายงานสรุปมูลค่าประจำเดือน)"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono tabular-nums focus:border-teal-500 focus:outline-hidden"
+            />
           </div>
 
           <div>

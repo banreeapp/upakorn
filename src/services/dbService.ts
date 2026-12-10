@@ -18,7 +18,13 @@ import {
   User as FirebaseUser,
 } from 'firebase/auth';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { MedicalEquipment, LoanRecord, AuditLog, AdminRecord } from '../types';
+import {
+  MedicalEquipment,
+  LoanRecord,
+  AuditLog,
+  AdminRecord,
+  SystemSettings,
+} from '../types';
 
 export const SUPER_ADMIN_UID = 'qhn0gWsCoAoQkCjfTGEA';
 
@@ -26,6 +32,31 @@ const EQUIPMENT_COL = 'equipment';
 const LOANS_COL = 'loans';
 const LOGS_COL = 'auditLogs';
 const ADMINS_COL = 'admins';
+const SETTINGS_COL = 'systemSettings';
+const MAIN_SETTINGS_ID = 'main';
+
+export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
+  id: MAIN_SETTINGS_ID,
+  appName: 'ระบบยืมคืนอุปกรณ์ อ.ดอนพุด',
+  appSubtitle: 'บริหารจัดการการยืม การอนุมัติ การส่งมอบ และการรับคืนอุปกรณ์การแพทย์',
+  organizationName: 'เครือข่ายบริการสุขภาพอำเภอดอนพุด จังหวัดสระบุรี',
+  serviceNetworkLabel:
+    'อ.ดอนพุด จ.สระบุรี (รพ.ดอนพุด • รพ.สต.บ้านรี • รพ.สต.ดงตะงาว • รพ.สต.บ้านหลวง • รพ.สต.ไผ่หลิ่ว • รพ.สต.บ้านหนองมน)',
+  welcomeDescription:
+    'เพื่อการดูแลผู้ป่วยติดเตียง ผู้สูงอายุ และผู้ป่วยระยะฟื้นฟูในชุมชน ทั้ง ๔ ตำบล (ดอนพุด, ดงตะงาว, บ้านหลวง, ไผ่หลิ่ว) ยืมง่าย รวดเร็ว ปลอดภัย และเป็นธรรมตามเกณฑ์ความจำเป็นทางการแพทย์',
+  contactPhone: '036-395-xxx',
+  defaultLoanDays: 90,
+  locations: [
+    'คลังอุปกรณ์ รพ.ดอนพุด',
+    'รพ.สต.บ้านรี',
+    'รพ.สต.ดงตะงาว',
+    'รพ.สต.บ้านหลวง',
+    'รพ.สต.ไผ่หลิ่ว',
+    'รพ.สต.บ้านหนองมน',
+    'ศูนย์สุขภาพชุมชนดอนพุด',
+  ],
+  updatedAt: new Date().toISOString(),
+};
 
 // Initial sample equipment for Don Phut District
 export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
@@ -35,6 +66,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'เตียงผู้ป่วย',
     status: 'available',
     serialNumber: 'SN-BED-2024-001',
+    unitValue: 14500,
     condition: 'สมบูรณ์พร้อมใช้ ผ่านการฆ่าเชื้อ',
     location: 'คลังอุปกรณ์ รพ.ดอนพุด',
     notes: 'แถมเสาน้ำเกลือ ราวกั้นเตียงอลูมิเนียม',
@@ -47,6 +79,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'เตียงผู้ป่วย',
     status: 'available',
     serialNumber: 'SN-BED-2024-002',
+    unitValue: 28500,
     condition: 'สภาพดี ตรวจเช็คระบบไฟฟ้าแล้ว',
     location: 'รพ.สต.บ้านรี',
     notes: 'สำหรับผู้ป่วยติดเตียงที่ต้องปรับระดับศีรษะบ่อย',
@@ -59,6 +92,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'เตียงผู้ป่วย',
     status: 'available',
     serialNumber: 'SN-BED-2023-014',
+    unitValue: 9500,
     condition: 'สภาพดี พร้อมใช้งาน',
     location: 'รพ.สต.บ้านหลวง',
     notes: 'ปรับระดับหัวและท้ายเตียงได้',
@@ -71,6 +105,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'อุปกรณ์ออกซิเจน',
     status: 'available',
     serialNumber: 'SN-O2-5L-8821',
+    unitValue: 18500,
     condition: 'ความเข้มข้นออกซิเจน 93% เปลี่ยนไส้กรองแล้ว',
     location: 'คลังอุปกรณ์ รพ.ดอนพุด',
     notes: 'มีกระบอกทำความชื้นและสาย Cannula ใหม่',
@@ -83,6 +118,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'อุปกรณ์ออกซิเจน',
     status: 'available',
     serialNumber: 'SN-CYL-15-09',
+    unitValue: 4800,
     condition: 'แก๊สเต็มถัง ตรวจสภาพวาล์วเรียบร้อย',
     location: 'รพ.สต.ดงตะงาว',
     notes: 'สำหรับใช้สำรองกรณีฉุกเฉินหรือเดินทาง',
@@ -95,6 +131,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'ที่นอนลมป้องกันแผลกดทับ',
     status: 'available',
     serialNumber: 'SN-AIR-RPL-302',
+    unitValue: 4500,
     condition: 'มอเตอร์ทำงานเงียบ มีลอนสำรอง',
     location: 'รพ.สต.ไผ่หลิ่ว',
     notes: 'เหมาะสำหรับผู้ป่วยติดเตียงเสี่ยงแผลกดทับ',
@@ -107,6 +144,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'ที่นอนลมป้องกันแผลกดทับ',
     status: 'available',
     serialNumber: 'SN-AIR-BBL-118',
+    unitValue: 2200,
     condition: 'ทำความสะอาดฆ่าเชื้อเรียบร้อย',
     location: 'คลังอุปกรณ์ รพ.ดอนพุด',
     notes: 'สำหรับผู้ป่วยเริ่มมีอาการแผลกดทับระดับ 1',
@@ -119,6 +157,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'รถเข็นผู้ป่วย (Wheelchair)',
     status: 'available',
     serialNumber: 'SN-WC-ST-05',
+    unitValue: 3800,
     condition: 'เบรกแน่น ยางตันสภาพดี',
     location: 'รพ.สต.บ้านหลวง',
     notes: 'เบาะหนังเทียมทำความสะอาดง่าย',
@@ -131,6 +170,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'รถเข็นผู้ป่วย (Wheelchair)',
     status: 'available',
     serialNumber: 'SN-WC-RC-02',
+    unitValue: 6900,
     condition: 'ปรับเอนได้ราบเรียบ สภาพยอดเยี่ยม',
     location: 'คลังอุปกรณ์ รพ.ดอนพุด',
     notes: 'เหมาะสำหรับผู้ป่วยอัมพาตครึ่งซีก/กล้ามเนื้ออ่อนแรง',
@@ -143,6 +183,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'เครื่องดูดเสมหะ',
     status: 'available',
     serialNumber: 'SN-SUC-7A-04',
+    unitValue: 4200,
     condition: 'แรงดูดได้มาตรฐาน เปลี่ยนตัวกรองแบคทีเรียแล้ว',
     location: 'รพ.สต.บ้านรี',
     notes: 'พร้อมโถเก็บเสมหะและสายต่อ',
@@ -155,6 +196,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'อุปกรณ์ช่วยเดิน/พยุงตัว',
     status: 'available',
     serialNumber: 'SN-WLK-019',
+    unitValue: 950,
     condition: 'จุกยางกันลื่นเปลี่ยนใหม่ แข็งแรง',
     location: 'รพ.สต.ไผ่หลิ่ว',
     notes: 'น้ำหนักเบา ปรับความสูงได้ 8 ระดับ',
@@ -167,6 +209,7 @@ export const DEFAULT_EQUIPMENT: Omit<MedicalEquipment, 'id'>[] = [
     category: 'สุขภัณฑ์และเก้าอี้นั่งถ่าย',
     status: 'available',
     serialNumber: 'SN-COM-011',
+    unitValue: 2400,
     condition: 'โครงสแตนเลสกันสนิม สะอาดพร้อมใช้',
     location: 'รพ.สต.ดงตะงาว',
     notes: 'สามารถเข็นครอบโถส้วมชักโครกได้',
@@ -257,6 +300,27 @@ export async function addAdminUser(uid: string, name: string, actorName: string)
   }
 }
 
+// Update an administrator display info
+export async function updateAdminUser(
+  uid: string,
+  updates: { name: string },
+  actorName: string
+) {
+  try {
+    const adminRef = doc(db, ADMINS_COL, uid);
+    await updateDoc(adminRef, {
+      name: updates.name.trim().slice(0, 100),
+    });
+    await addAuditLog(
+      'แก้ไขข้อมูลผู้ดูแลระบบ',
+      `อัปเดตชื่อผู้ดูแลระบบ UID: ${uid} เป็น "${updates.name.trim()}"`,
+      actorName
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${ADMINS_COL}/${uid}`);
+  }
+}
+
 // Remove an administrator
 export async function removeAdminUser(uid: string, actorName: string) {
   if (uid === SUPER_ADMIN_UID) {
@@ -268,6 +332,81 @@ export async function removeAdminUser(uid: string, actorName: string) {
     await addAuditLog('ถอนสิทธิ์ผู้ดูแลระบบ', `ยกเลิกสิทธิ์ UID: ${uid}`, actorName);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${ADMINS_COL}/${uid}`);
+  }
+}
+
+// Subscribe to system settings
+export function subscribeToSystemSettings(callback: (settings: SystemSettings) => void) {
+  const settingsRef = doc(db, SETTINGS_COL, MAIN_SETTINGS_ID);
+  return onSnapshot(
+    settingsRef,
+    (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data() as Partial<SystemSettings>;
+        callback({
+          ...DEFAULT_SYSTEM_SETTINGS,
+          ...data,
+          id: MAIN_SETTINGS_ID,
+          locations:
+            Array.isArray(data.locations) && data.locations.length > 0
+              ? data.locations
+              : DEFAULT_SYSTEM_SETTINGS.locations,
+        });
+      } else {
+        callback(DEFAULT_SYSTEM_SETTINGS);
+      }
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, `${SETTINGS_COL}/${MAIN_SETTINGS_ID}`);
+    }
+  );
+}
+
+// Update system settings (for Administrators)
+export async function updateSystemSettings(
+  updates: Partial<SystemSettings>,
+  actorName: string
+) {
+  try {
+    const now = new Date().toISOString();
+    const cleanedLocations = (updates.locations || DEFAULT_SYSTEM_SETTINGS.locations)
+      .map((loc) => loc.trim())
+      .filter((loc) => loc.length > 0)
+      .slice(0, 30);
+
+    const safeDays = Math.min(3650, Math.max(1, Number(updates.defaultLoanDays) || 90));
+
+    const payload: SystemSettings = {
+      id: MAIN_SETTINGS_ID,
+      appName: (updates.appName ?? DEFAULT_SYSTEM_SETTINGS.appName).trim().slice(0, 150) || DEFAULT_SYSTEM_SETTINGS.appName,
+      appSubtitle: (updates.appSubtitle ?? DEFAULT_SYSTEM_SETTINGS.appSubtitle).trim().slice(0, 250),
+      organizationName:
+        (updates.organizationName ?? DEFAULT_SYSTEM_SETTINGS.organizationName).trim().slice(0, 200) ||
+        DEFAULT_SYSTEM_SETTINGS.organizationName,
+      serviceNetworkLabel: (updates.serviceNetworkLabel ?? DEFAULT_SYSTEM_SETTINGS.serviceNetworkLabel)
+        .trim()
+        .slice(0, 300),
+      welcomeDescription: (updates.welcomeDescription ?? DEFAULT_SYSTEM_SETTINGS.welcomeDescription)
+        .trim()
+        .slice(0, 600),
+      contactPhone: (updates.contactPhone ?? DEFAULT_SYSTEM_SETTINGS.contactPhone).trim().slice(0, 60),
+      defaultLoanDays: safeDays,
+      locations:
+        cleanedLocations.length > 0 ? cleanedLocations : DEFAULT_SYSTEM_SETTINGS.locations,
+      updatedAt: now,
+      updatedBy: actorName.trim().slice(0, 120),
+    };
+
+    const settingsRef = doc(db, SETTINGS_COL, MAIN_SETTINGS_ID);
+    await setDoc(settingsRef, payload, { merge: true });
+
+    await addAuditLog(
+      'แก้ไขข้อมูลตั้งค่าระบบ',
+      `อัปเดตข้อมูลระบบ "${payload.appName}" (หน่วยบริการ ${payload.locations.length} แห่ง, เวลายืม ${payload.defaultLoanDays} วัน)`,
+      actorName
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${SETTINGS_COL}/${MAIN_SETTINGS_ID}`);
   }
 }
 
@@ -598,3 +737,80 @@ export async function returnEquipment(
     handleFirestoreError(error, OperationType.UPDATE, `${LOANS_COL}/${loanId}`);
   }
 }
+
+// Admin: Edit any loan record details and keep equipment status in sync
+export async function updateLoanRecord(
+  loanId: string,
+  previousLoan: LoanRecord,
+  updates: Partial<LoanRecord>,
+  actorName: string
+) {
+  try {
+    const now = new Date().toISOString();
+    const loanRef = doc(db, LOANS_COL, loanId);
+    const nextStatus = updates.status ?? previousLoan.status;
+
+    await updateDoc(loanRef, {
+      ...updates,
+      updatedAt: now,
+    });
+
+    if (updates.status && updates.status !== previousLoan.status) {
+      const equipRef = doc(db, EQUIPMENT_COL, previousLoan.equipmentId);
+      let nextEquipStatus: MedicalEquipment['status'] | null = null;
+      if (nextStatus === 'pending_approval' || nextStatus === 'approved') {
+        nextEquipStatus = 'reserved';
+      } else if (nextStatus === 'delivered') {
+        nextEquipStatus = 'borrowed';
+      } else if (nextStatus === 'returned' || nextStatus === 'rejected') {
+        nextEquipStatus = 'available';
+      }
+      if (nextEquipStatus) {
+        await updateDoc(equipRef, { status: nextEquipStatus, updatedAt: now });
+      }
+    }
+
+    await addAuditLog(
+      'ผู้ดูแลระบบแก้ไขข้อมูลคำขอ',
+      `แก้ไขรายการ ${previousLoan.requestNo} (${updates.patientName || previousLoan.patientName})`,
+      actorName,
+      loanId
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${LOANS_COL}/${loanId}`);
+  }
+}
+
+// Admin: Delete a loan record and restore equipment status if active/reserved
+export async function deleteLoanRecord(
+  loan: LoanRecord,
+  actorName: string
+) {
+  try {
+    const now = new Date().toISOString();
+    const loanRef = doc(db, LOANS_COL, loan.id);
+    await deleteDoc(loanRef);
+
+    if (
+      loan.status === 'pending_approval' ||
+      loan.status === 'approved' ||
+      loan.status === 'delivered'
+    ) {
+      const equipRef = doc(db, EQUIPMENT_COL, loan.equipmentId);
+      try {
+        await updateDoc(equipRef, { status: 'available', updatedAt: now });
+      } catch {
+        // Ignore if linked equipment was already deleted
+      }
+    }
+
+    await addAuditLog(
+      'ผู้ดูแลระบบลบรายการยืม-คืน',
+      `ลบคำขอเลขที่ ${loan.requestNo} (${loan.patientName} - ${loan.equipmentCode})`,
+      actorName
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${LOANS_COL}/${loan.id}`);
+  }
+}
+
