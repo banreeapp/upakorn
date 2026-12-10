@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { AdminRecord, AppUser, MedicalEquipment, LoanRecord, SystemSettings } from '../types';
+import {
+  AdminRecord,
+  AppUser,
+  AuditLog,
+  MedicalEquipment,
+  LoanRecord,
+  SystemSettings,
+} from '../types';
 import {
   SUPER_ADMIN_UID,
   DEFAULT_SYSTEM_SETTINGS,
@@ -28,8 +35,10 @@ import {
   MapPin,
   Edit2,
   X,
+  BookOpen,
 } from 'lucide-react';
 import { formatThaiDateTime } from '../utils/pdpa';
+import { SystemBackupPanel } from './SystemBackupPanel';
 
 interface AdminManagementProps {
   admins: AdminRecord[];
@@ -37,7 +46,9 @@ interface AdminManagementProps {
   onSetCurrentUser: (user: AppUser) => void;
   equipment: MedicalEquipment[];
   loans: LoanRecord[];
+  auditLogs?: AuditLog[];
   systemSettings: SystemSettings;
+  onOpenDeploymentGuide?: () => void;
 }
 
 export const AdminManagement: React.FC<AdminManagementProps> = ({
@@ -46,7 +57,9 @@ export const AdminManagement: React.FC<AdminManagementProps> = ({
   onSetCurrentUser,
   equipment,
   loans,
+  auditLogs = [],
   systemSettings,
+  onOpenDeploymentGuide,
 }) => {
   const [newUid, setNewUid] = useState('');
   const [newName, setNewName] = useState('');
@@ -321,6 +334,17 @@ export const AdminManagement: React.FC<AdminManagementProps> = ({
               >
                 <Crown className="w-4 h-4 text-slate-950" />
                 <span>สลับเป็น Super Admin (UID: {SUPER_ADMIN_UID})</span>
+              </button>
+            )}
+
+            {onOpenDeploymentGuide && (
+              <button
+                type="button"
+                onClick={onOpenDeploymentGuide}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-4 py-2 text-xs transition"
+              >
+                <BookOpen className="w-4 h-4 text-teal-300" />
+                <span>คู่มือติดตั้งสำหรับ รพ.สต. อื่น</span>
               </button>
             )}
           </div>
@@ -632,6 +656,17 @@ export const AdminManagement: React.FC<AdminManagementProps> = ({
           )}
         </form>
       </div>
+
+      {/* JSON Backup & Restore Panel */}
+      <SystemBackupPanel
+        systemSettings={systemSettings}
+        equipment={equipment}
+        loans={loans}
+        auditLogs={auditLogs}
+        admins={admins}
+        currentUser={currentUser}
+        isAdminOrSuper={isAdminOrSuper}
+      />
 
       {message && (
         <div

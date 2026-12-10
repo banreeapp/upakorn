@@ -39,6 +39,7 @@ import { QRScannerModal } from './components/QRScannerModal';
 import { EquipmentQuickModal } from './components/EquipmentQuickModal';
 import { EquipmentQRCodeModal } from './components/EquipmentQRCodeModal';
 import { MonthlyReportPrintModal } from './components/MonthlyReportPrintModal';
+import { DeploymentGuideModal } from './components/DeploymentGuideModal';
 import {
   Layers,
   FileText,
@@ -49,6 +50,7 @@ import {
   ShieldCheck,
   Crown,
   Phone,
+  BookOpen,
 } from 'lucide-react';
 
 export default function App() {
@@ -80,6 +82,7 @@ export default function App() {
   const [quickEquipId, setQuickEquipId] = useState<string | null>(null);
   const [quickQrEquip, setQuickQrEquip] = useState<MedicalEquipment | null>(null);
   const [showMonthlyReportModal, setShowMonthlyReportModal] = useState(false);
+  const [showDeploymentGuideModal, setShowDeploymentGuideModal] = useState(false);
   const handledDeepLinkRef = useRef(false);
 
   // Initialize and subscribe
@@ -168,7 +171,9 @@ export default function App() {
       {/* Main Container */}
       <main
         className={`${
-          showMonthlyReportModal || Boolean(printLoan) ? 'no-print ' : ''
+          showMonthlyReportModal || showDeploymentGuideModal || Boolean(printLoan)
+            ? 'no-print '
+            : ''
         }flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 pb-24 lg:pb-12`}
       >
         {activeTab === 'overview' && (
@@ -216,7 +221,9 @@ export default function App() {
             onSetCurrentUser={setCurrentUser}
             equipment={equipment}
             loans={loans}
+            auditLogs={auditLogs}
             systemSettings={systemSettings}
+            onOpenDeploymentGuide={() => setShowDeploymentGuideModal(true)}
           />
         )}
       </main>
@@ -314,6 +321,14 @@ export default function App() {
               <Phone className="w-3 h-3 text-slate-400" />
               โทร {systemSettings.contactPhone}
             </span>
+            <button
+              type="button"
+              onClick={() => setShowDeploymentGuideModal(true)}
+              className="inline-flex items-center gap-1 text-teal-700 hover:text-teal-900 font-semibold bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg border border-teal-200 transition"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>คู่มือติดตั้ง รพ.สต.</span>
+            </button>
           </div>
         </div>
       </footer>
@@ -407,6 +422,14 @@ export default function App() {
           systemSettings={systemSettings}
           currentUser={currentUser}
           onClose={() => setShowMonthlyReportModal(false)}
+        />
+      )}
+
+      {/* Installation & Multi-Site Deployment Guide Modal */}
+      {showDeploymentGuideModal && (
+        <DeploymentGuideModal
+          systemSettings={systemSettings}
+          onClose={() => setShowDeploymentGuideModal(false)}
         />
       )}
     </div>
