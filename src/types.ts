@@ -10,6 +10,26 @@ export type EquipmentCategory =
   | 'สุขภัณฑ์และเก้าอี้นั่งถ่าย'
   | 'อุปกรณ์อื่นๆ';
 
+export type CalibrationStatus =
+  | 'calibrated'
+  | 'due_soon'
+  | 'overdue'
+  | 'not_required'
+  | 'untracked';
+
+export type MaintenanceType =
+  | 'preventive'
+  | 'repair'
+  | 'calibration'
+  | 'cleaning'
+  | 'inspection';
+
+export type CalibrationResult =
+  | 'passed'
+  | 'adjusted_passed'
+  | 'failed'
+  | 'not_applicable';
+
 export interface MedicalEquipment {
   id: string;
   code: string;
@@ -21,6 +41,29 @@ export interface MedicalEquipment {
   condition: string;
   location: string;
   notes?: string;
+  calibrationStatus?: CalibrationStatus;
+  lastCalibrationDate?: string;
+  nextCalibrationDate?: string;
+  lastMaintenanceDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MaintenanceLog {
+  id: string;
+  equipmentId: string;
+  equipmentCode: string;
+  equipmentName: string;
+  maintenanceType: MaintenanceType;
+  performedDate: string;
+  performedBy: string;
+  vendorOrUnit?: string;
+  details: string;
+  cost?: number;
+  calibrationResult?: CalibrationResult;
+  nextDueDate?: string;
+  certificateNo?: string;
+  equipmentStatusAfter?: EquipmentStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,6 +90,9 @@ export interface LoanRecord {
   patientAddress: string;
   subdistrict: Subdistrict;
   landmark?: string;
+  patientLat?: number;
+  patientLng?: number;
+  locationPinnedAt?: string;
 
   // Borrower / Caregiver Info
   caregiverName: string;

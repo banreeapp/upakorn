@@ -4,36 +4,42 @@ import {
   EquipmentCategory,
   EquipmentStatus,
   AppUser,
+  MaintenanceLog,
 } from '../types';
 import {
   PlusCircle,
   Search,
-  Filter,
-  Bed,
   MapPin,
-  Sparkles,
   CheckCircle2,
   Clock,
   Wrench,
   HeartHandshake,
   Edit2,
   Trash2,
-  AlertCircle,
   Package,
   QrCode,
   Printer,
   Camera,
+  Gauge,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   addEquipment,
   updateEquipment,
   deleteEquipment,
+  getEffectiveCalibrationStatus,
 } from '../services/dbService';
+import { formatThaiDate } from '../utils/pdpa';
 import { EquipmentQRCodeModal } from './EquipmentQRCodeModal';
 import { BatchQRPrintModal } from './BatchQRPrintModal';
+import {
+  EquipmentMaintenanceModal,
+  CalibrationBadge,
+} from './EquipmentMaintenanceModal';
 
 interface EquipmentManagementProps {
   equipment: MedicalEquipment[];
+  maintenanceLogs?: MaintenanceLog[];
   onBorrowItem: (equipId: string) => void;
   onOpenScanner: () => void;
   onQuickInspect: (equipment: MedicalEquipment) => void;
@@ -43,6 +49,7 @@ interface EquipmentManagementProps {
 
 export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   equipment,
+  maintenanceLogs = [],
   onBorrowItem,
   onOpenScanner,
   onQuickInspect,
@@ -53,12 +60,38 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
+  const [selectedCalibrationFilter, setSelectedCalibrationFilter] = useState<string>('all');
 
   // Modal states
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingItem, setEditingItem] = useState<MedicalEquipment | null>(null);
   const [qrTargetItem, setQrTargetItem] = useState<MedicalEquipment | null>(null);
+  const [maintTargetId, setMaintTargetId] = useState<string | null>(null);
   const [showBatchQRModal, setShowBatchQRModal] = useState(false);
+
+  const maintTargetItem = useMemo(
+    () => (maintTargetId ? equipment.find((e) => e.id === maintTargetId) || null : null),
+    [maintTargetId, equipment]
+  );
+
+  const logCountByEquip = useMemo(() => {
+    const map = new Map<string, number>();
+    maintenanceLogs.forEach((log) => {
+      map.set(log.equipmentId, (map.get(log.equipmentId) || 0) + 1);
+    });
+    return map;
+  }, [maintenanceLogs]);
+
+  const calibrationAlertCounts = useMemo(() => {
+    let overdue = 0;
+    let dueSoon = 0;
+    equipment.forEach((item) => {
+      const cal = getEffectiveCalibrationStatus(item);
+      if (cal === 'overdue') overdue += 1;
+      else if (cal === 'due_soon') dueSoon += 1;
+    });
+    return { overdue, dueSoon };
+  }, [equipment]);
 
   const categories: EquipmentCategory[] = [
     'เตียงผู้ป่วย',
@@ -101,6 +134,22 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       if (selectedLocation !== 'all' && item.location !== selectedLocation) {
         return false;
       }
+      if (selectedCalibrationFilter !== 'all') {
+        const eff = getEffectiveCalibrationStatus(item);
+        if (
+          selectedCalibrationFilter === 'needs_attention' &&
+          eff !== 'overdue' &&
+          eff !== 'due_soon'
+        ) {
+          return false;
+        }
+        if (selectedCalibrationFilter === 'calibrated' && eff !== 'calibrated') {
+          return false;
+        }
+        if (selectedCalibrationFilter === 'untracked' && eff !== 'untracked') {
+          return false;
+        }
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         return (
@@ -112,7 +161,14 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       }
       return true;
     });
-  }, [equipment, selectedCategory, selectedStatus, selectedLocation, searchQuery]);
+  }, [
+    equipment,
+    selectedCategory,
+    selectedStatus,
+    selectedLocation,
+    selectedCalibrationFilter,
+    searchQuery,
+  ]);
 
   return (
     <div className="space-y-5">
@@ -220,6 +276,45 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Calibration & Maintenance Filter Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-slate-500 inline-flex items-center gap-1 mr-1">
+              <Gauge className="w-3.5 h-3.5 text-teal-700" />
+              สถานะสอบเทียบ:
+            </span>
+            {[
+              { id: 'all', label: 'ทั้งหมด' },
+              {
+                id: 'needs_attention',
+                label: `ต้อง/ใกล้สอบเทียบ (${calibrationAlertCounts.overdue + calibrationAlertCounts.dueSoon})`,
+              },
+              { id: 'calibrated', label: 'สอบเทียบแล้ว' },
+              { id: 'untracked', label: 'ยังไม่บันทึก' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSelectedCalibrationFilter(opt.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
+                  selectedCalibrationFilter === opt.id
+                    ? 'bg-teal-50 border-teal-300 text-teal-800 font-semibold'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {(calibrationAlertCounts.overdue > 0 || calibrationAlertCounts.dueSoon > 0) && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+              เกินกำหนด {calibrationAlertCounts.overdue} · ใกล้ครบกำหนด {calibrationAlertCounts.dueSoon}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Equipment Grid */}
@@ -286,11 +381,36 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                     หมายเหตุ: {item.notes}
                   </p>
                 )}
+
+                {/* Calibration & Maintenance Status Strip */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                  <CalibrationBadge status={getEffectiveCalibrationStatus(item)} />
+                  <div className="text-slate-500 font-mono tabular-nums">
+                    {item.nextCalibrationDate &&
+                    getEffectiveCalibrationStatus(item) !== 'not_required'
+                      ? `ครบสอบเทียบ ${formatThaiDate(item.nextCalibrationDate)}`
+                      : `ประวัติบำรุง ${logCountByEquip.get(item.id) || 0} ครั้ง`}
+                  </div>
+                </div>
               </div>
 
               {/* Actions */}
-              <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div className="pt-4 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMaintTargetId(item.id)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[11px] font-semibold transition whitespace-nowrap"
+                    title="ประวัติการบำรุงรักษาและสอบเทียบ (Calibration)"
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    <span>
+                      ซ่อมบำรุง
+                      {(logCountByEquip.get(item.id) || 0) > 0
+                        ? ` (${logCountByEquip.get(item.id)})`
+                        : ''}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setQrTargetItem(item)}
@@ -298,7 +418,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                     title="สร้างและดาวน์โหลด QR Code อุปกรณ์นี้"
                   >
                     <QrCode className="w-3.5 h-3.5" />
-                    <span>QR Code</span>
+                    <span>QR</span>
                   </button>
                   <button
                     type="button"
@@ -326,7 +446,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   <button
                     type="button"
                     onClick={() => onBorrowItem(item.id)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-1.5 shadow-xs transition"
+                    className="inline-flex items-center gap-1 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold px-3 py-1.5 shadow-xs transition whitespace-nowrap"
                   >
                     <HeartHandshake className="w-3.5 h-3.5" />
                     <span>ขอยืมชิ้นนี้</span>
@@ -393,6 +513,16 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           equipment={equipment}
           locations={locations}
           onClose={() => setShowBatchQRModal(false)}
+        />
+      )}
+
+      {/* Maintenance & Calibration Log Modal */}
+      {maintTargetItem && (
+        <EquipmentMaintenanceModal
+          equipment={maintTargetItem}
+          logs={maintenanceLogs}
+          currentUser={currentUser}
+          onClose={() => setMaintTargetId(null)}
         />
       )}
     </div>

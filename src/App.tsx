@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { APIProvider } from '@vis.gl/react-google-maps';
 import {
   MedicalEquipment,
   LoanRecord,
@@ -14,6 +15,7 @@ import {
   AdminRecord,
   AppUser,
   SystemSettings,
+  MaintenanceLog,
 } from './types';
 import {
   subscribeToEquipment,
@@ -21,6 +23,7 @@ import {
   subscribeToAuditLogs,
   subscribeToAdmins,
   subscribeToSystemSettings,
+  subscribeToMaintenanceLogs,
   seedInitialEquipmentIfEmpty,
   SUPER_ADMIN_UID,
   DEFAULT_SYSTEM_SETTINGS,
@@ -40,6 +43,7 @@ import { EquipmentQuickModal } from './components/EquipmentQuickModal';
 import { EquipmentQRCodeModal } from './components/EquipmentQRCodeModal';
 import { MonthlyReportPrintModal } from './components/MonthlyReportPrintModal';
 import { DeploymentGuideModal } from './components/DeploymentGuideModal';
+import { EquipmentMaintenanceModal } from './components/EquipmentMaintenanceModal';
 import {
   Layers,
   FileText,
@@ -62,6 +66,7 @@ export default function App() {
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
+  const [maintenanceLogs, setMaintenanceLogs] = useState<MaintenanceLog[]>([]);
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
 
   // Current session user initialized with Super Administrator credentials
@@ -83,7 +88,17 @@ export default function App() {
   const [quickQrEquip, setQuickQrEquip] = useState<MedicalEquipment | null>(null);
   const [showMonthlyReportModal, setShowMonthlyReportModal] = useState(false);
   const [showDeploymentGuideModal, setShowDeploymentGuideModal] = useState(false);
+  const [quickMaintEquipId, setQuickMaintEquipId] = useState<string | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const handledDeepLinkRef = useRef(false);
+
+  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
 
   // Initialize and subscribe
   useEffect(() => {
@@ -99,6 +114,7 @@ export default function App() {
     const unsubLogs = subscribeToAuditLogs((items) => setAuditLogs(items));
     const unsubAdmins = subscribeToAdmins((items) => setAdmins(items));
     const unsubSettings = subscribeToSystemSettings((settings) => setSystemSettings(settings));
+    const unsubMaintenance = subscribeToMaintenanceLogs((items) => setMaintenanceLogs(items));
 
     return () => {
       unsubEquip();
@@ -106,6 +122,7 @@ export default function App() {
       unsubLogs();
       unsubAdmins();
       unsubSettings();
+      unsubMaintenance();
     };
   }, []);
 
@@ -154,8 +171,24 @@ export default function App() {
     }
   };
 
-  return (
+  const content = (
     <div className="min-h-screen bg-slate-50 flex flex-col text-slate-800">
+      {mapsQuotaExceeded && (
+        <div className="no-print bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       {/* Top Header */}
       <Header
         activeTab={activeTab}
@@ -204,6 +237,7 @@ export default function App() {
         {activeTab === 'equipment' && (
           <EquipmentManagement
             equipment={equipment}
+            maintenanceLogs={maintenanceLogs}
             onBorrowItem={handleOpenBorrowItem}
             onOpenScanner={() => setShowScannerModal(true)}
             onQuickInspect={(item) => setQuickEquipId(item.id)}
@@ -399,6 +433,10 @@ export default function App() {
             handleCloseQuickEquip();
             setQuickQrEquip(item);
           }}
+          onOpenMaintenance={(item) => {
+            handleCloseQuickEquip();
+            setQuickMaintEquipId(item.id);
+          }}
         />
       )}
 
@@ -432,6 +470,30 @@ export default function App() {
           onClose={() => setShowDeploymentGuideModal(false)}
         />
       )}
+
+      {/* Maintenance & Calibration Log Modal (opened from QR Quick Inspect) */}
+      {quickMaintEquipId && (() => {
+        const target = equipment.find((e) => e.id === quickMaintEquipId);
+        if (!target) return null;
+        return (
+          <EquipmentMaintenanceModal
+            equipment={target}
+            logs={maintenanceLogs}
+            currentUser={currentUser}
+            onClose={() => setQuickMaintEquipId(null)}
+          />
+        );
+      })()}
     </div>
+  );
+
+  if (!mapsApiKey) {
+    return content;
+  }
+
+  return (
+    <APIProvider apiKey={mapsApiKey} libraries={['marker']} language="th" region="TH">
+      {content}
+    </APIProvider>
   );
 }

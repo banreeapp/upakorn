@@ -15,6 +15,10 @@
         "condition": { "type": "string", "maxLength": 100 },
         "location": { "type": "string", "maxLength": 150 },
         "notes": { "type": "string", "maxLength": 500 },
+        "calibrationStatus": { "type": "string", "enum": ["calibrated", "due_soon", "overdue", "not_required", "untracked"] },
+        "lastCalibrationDate": { "type": "string", "maxLength": 30 },
+        "nextCalibrationDate": { "type": "string", "maxLength": 30 },
+        "lastMaintenanceDate": { "type": "string", "maxLength": 30 },
         "createdAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },
@@ -39,6 +43,10 @@
         "patientDiagnosis": { "type": "string", "maxLength": 300 },
         "patientAddress": { "type": "string", "maxLength": 300 },
         "subdistrict": { "type": "string", "enum": ["ดอนพุด", "ดงตะงาว", "บ้านหลวง", "ไผ่หลิ่ว"] },
+        "landmark": { "type": "string", "maxLength": 200 },
+        "patientLat": { "type": "number", "description": "Patient/borrower home latitude coordinate" },
+        "patientLng": { "type": "number", "description": "Patient/borrower home longitude coordinate" },
+        "locationPinnedAt": { "type": "string", "maxLength": 64 },
         "caregiverName": { "type": "string", "maxLength": 150 },
         "caregiverRelation": { "type": "string", "maxLength": 80 },
         "caregiverPhone": { "type": "string", "maxLength": 30 },
@@ -108,6 +116,30 @@
         "updatedBy": { "type": "string", "maxLength": 120 }
       },
       "required": ["id", "appName", "organizationName", "defaultLoanDays", "locations", "updatedAt"]
+    },
+    "maintenanceLog": {
+      "title": "MaintenanceLog",
+      "description": "Equipment maintenance, repair, cleaning, and calibration history record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentCode": { "type": "string", "maxLength": 50 },
+        "equipmentName": { "type": "string", "maxLength": 150 },
+        "maintenanceType": { "type": "string", "enum": ["preventive", "repair", "calibration", "cleaning", "inspection"] },
+        "performedDate": { "type": "string", "maxLength": 30 },
+        "performedBy": { "type": "string", "maxLength": 120 },
+        "vendorOrUnit": { "type": "string", "maxLength": 150 },
+        "details": { "type": "string", "maxLength": 600 },
+        "cost": { "type": "number" },
+        "calibrationResult": { "type": "string", "enum": ["passed", "adjusted_passed", "failed", "not_applicable"] },
+        "nextDueDate": { "type": "string", "maxLength": 30 },
+        "certificateNo": { "type": "string", "maxLength": 80 },
+        "equipmentStatusAfter": { "type": "string", "enum": ["available", "borrowed", "maintenance", "reserved"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "equipmentId", "equipmentCode", "equipmentName", "maintenanceType", "performedDate", "performedBy", "details", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -130,6 +162,10 @@
     "/systemSettings/{settingId}": {
       "schema": { "$ref": "systemSettings" },
       "description": "System-wide configuration and storage locations editable by administrators"
+    },
+    "/maintenanceLogs/{logId}": {
+      "schema": { "$ref": "maintenanceLog" },
+      "description": "Collection of maintenance and calibration logs per medical equipment item"
     }
   }
 }

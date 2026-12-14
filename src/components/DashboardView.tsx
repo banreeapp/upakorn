@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { formatThaiDate, getDaysRemaining, maskIdCard } from '../utils/pdpa';
 import { DashboardCharts } from './DashboardCharts';
+import { CategoryDemandChart } from './CategoryDemandChart';
+import { FacilityLoanChart } from './FacilityLoanChart';
 
 interface DashboardViewProps {
   equipment: MedicalEquipment[];
@@ -277,6 +279,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <DashboardCharts
         loans={loans}
         equipment={equipment}
+        onOpenNewLoan={onOpenNewLoan}
+        onNavigateTab={onNavigateTab}
+      />
+
+      {/* Category Demand & Capacity Analysis Chart */}
+      <CategoryDemandChart
+        loans={loans}
+        equipment={equipment}
+        onOpenNewLoan={onOpenNewLoan}
+        onNavigateTab={onNavigateTab}
+      />
+
+      {/* Network Facility / รพ.สต. Loan Statistics Chart */}
+      <FacilityLoanChart
+        loans={loans}
+        equipment={equipment}
+        systemSettings={systemSettings}
         onOpenNewLoan={onOpenNewLoan}
         onNavigateTab={onNavigateTab}
       />

@@ -112,6 +112,14 @@ export const LoanAgreementPrint: React.FC<LoanAgreementPrintProps> = ({
                   {loan.patientAddress} ต.{loan.subdistrict} อ.ดอนพุด จ.สระบุรี
                   {loan.landmark ? ` (จุดสังเกต: ${loan.landmark})` : ''}
                 </span>
+                {typeof loan.patientLat === 'number' && typeof loan.patientLng === 'number' && (
+                  <div className="mt-1 text-[11px] text-slate-600">
+                    <span className="text-slate-500">พิกัด GPS บ้านผู้ป่วย/ผู้ยืม:</span>{' '}
+                    <span className="font-mono font-medium">
+                      {loan.patientLat.toFixed(6)}, {loan.patientLng.toFixed(6)}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

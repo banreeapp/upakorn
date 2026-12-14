@@ -18,6 +18,7 @@ import {
   LayoutGrid,
   List,
   FileBarChart2,
+  Navigation,
 } from 'lucide-react';
 import {
   formatThaiDate,
@@ -28,6 +29,7 @@ import {
   getDaysRemaining,
 } from '../utils/pdpa';
 import { StatusBadge } from './DashboardView';
+import { buildGoogleMapsUrl } from './LocationPickerMap';
 
 interface LoanManagementProps {
   loans: LoanRecord[];
@@ -317,10 +319,25 @@ export const LoanManagement: React.FC<LoanManagementProps> = ({
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-                          <MapPin className="w-3 h-3 text-teal-600" />
-                          ต.{loan.subdistrict}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                            <MapPin className="w-3 h-3 text-teal-600" />
+                            ต.{loan.subdistrict}
+                          </span>
+                          {typeof loan.patientLat === 'number' && typeof loan.patientLng === 'number' && (
+                            <a
+                              href={buildGoogleMapsUrl(loan.patientLat, loan.patientLng)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md transition"
+                              title={`พิกัด ${loan.patientLat.toFixed(6)}, ${loan.patientLng.toFixed(6)}`}
+                            >
+                              <Navigation className="w-2.5 h-2.5" />
+                              <span>นำทาง GPS</span>
+                            </a>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-medium text-slate-800">{loan.equipmentName}</div>
@@ -448,6 +465,18 @@ export const LoanManagement: React.FC<LoanManagementProps> = ({
                     ผู้ยืม: {loan.caregiverName} ({loan.caregiverRelation})
                   </span>
                   <div className="flex items-center gap-2">
+                    {typeof loan.patientLat === 'number' && typeof loan.patientLng === 'number' && (
+                      <a
+                        href={buildGoogleMapsUrl(loan.patientLat, loan.patientLng)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md transition"
+                        title={`พิกัด ${loan.patientLat.toFixed(6)}, ${loan.patientLng.toFixed(6)}`}
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span>นำทาง</span>
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={() => onOpenPrint(loan)}

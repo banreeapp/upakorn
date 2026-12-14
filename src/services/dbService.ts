@@ -8,7 +8,9 @@ import {
   deleteDoc,
   query,
   orderBy,
+  limit,
   onSnapshot,
+  deleteField,
 } from 'firebase/firestore';
 import {
   GoogleAuthProvider,
@@ -24,6 +26,8 @@ import {
   AuditLog,
   AdminRecord,
   SystemSettings,
+  MaintenanceLog,
+  CalibrationStatus,
 } from '../types';
 
 export const SUPER_ADMIN_UID = 'qhn0gWsCoAoQkCjfTGEA';
@@ -33,6 +37,7 @@ const LOANS_COL = 'loans';
 const LOGS_COL = 'auditLogs';
 const ADMINS_COL = 'admins';
 const SETTINGS_COL = 'systemSettings';
+const MAINTENANCE_LOGS_COL = 'maintenanceLogs';
 const MAIN_SETTINGS_ID = 'main';
 
 export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
@@ -575,6 +580,16 @@ export async function createLoanRequest(
       updatedAt: now,
     };
 
+    if (typeof newLoan.patientLat !== 'number' || Number.isNaN(newLoan.patientLat)) {
+      delete newLoan.patientLat;
+    }
+    if (typeof newLoan.patientLng !== 'number' || Number.isNaN(newLoan.patientLng)) {
+      delete newLoan.patientLng;
+    }
+    if (!newLoan.locationPinnedAt) {
+      delete newLoan.locationPinnedAt;
+    }
+
     await setDoc(docRef, newLoan);
 
     // Update equipment status to reserved pending approval/handover
@@ -750,10 +765,22 @@ export async function updateLoanRecord(
     const loanRef = doc(db, LOANS_COL, loanId);
     const nextStatus = updates.status ?? previousLoan.status;
 
-    await updateDoc(loanRef, {
+    const updatePayload: Record<string, unknown> = {
       ...updates,
       updatedAt: now,
-    });
+    };
+
+    if ('patientLat' in updates && (updates.patientLat === undefined || Number.isNaN(updates.patientLat))) {
+      updatePayload.patientLat = deleteField();
+    }
+    if ('patientLng' in updates && (updates.patientLng === undefined || Number.isNaN(updates.patientLng))) {
+      updatePayload.patientLng = deleteField();
+    }
+    if ('locationPinnedAt' in updates && !updates.locationPinnedAt) {
+      updatePayload.locationPinnedAt = deleteField();
+    }
+
+    await updateDoc(loanRef, updatePayload);
 
     if (updates.status && updates.status !== previousLoan.status) {
       const equipRef = doc(db, EQUIPMENT_COL, previousLoan.equipmentId);
@@ -778,6 +805,47 @@ export async function updateLoanRecord(
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `${LOANS_COL}/${loanId}`);
+  }
+}
+
+// Update or clear patient/borrower GPS coordinates on an existing loan
+export async function updateLoanCoordinates(
+  loan: LoanRecord,
+  coords: { lat: number; lng: number } | null,
+  actorName: string
+) {
+  try {
+    const now = new Date().toISOString();
+    const loanRef = doc(db, LOANS_COL, loan.id);
+    if (coords) {
+      await updateDoc(loanRef, {
+        patientLat: Number(coords.lat.toFixed(6)),
+        patientLng: Number(coords.lng.toFixed(6)),
+        locationPinnedAt: now,
+        updatedAt: now,
+      });
+      await addAuditLog(
+        'ปักหมุดพิกัดบ้านผู้ป่วย',
+        `คำขอ ${loan.requestNo} (${loan.patientName}): ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`,
+        actorName,
+        loan.id
+      );
+    } else {
+      await updateDoc(loanRef, {
+        patientLat: deleteField(),
+        patientLng: deleteField(),
+        locationPinnedAt: deleteField(),
+        updatedAt: now,
+      });
+      await addAuditLog(
+        'ลบพิกัดบ้านผู้ป่วย',
+        `คำขอ ${loan.requestNo} (${loan.patientName}): ล้างพิกัด GPS`,
+        actorName,
+        loan.id
+      );
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${LOANS_COL}/${loan.id}`);
   }
 }
 
@@ -811,6 +879,210 @@ export async function deleteLoanRecord(
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${LOANS_COL}/${loan.id}`);
+  }
+}
+
+// Compute effective calibration status dynamically from dates and stored flag
+export function getEffectiveCalibrationStatus(item: MedicalEquipment): CalibrationStatus {
+  if (item.calibrationStatus === 'not_required') return 'not_required';
+  if (item.calibrationStatus === 'overdue') return 'overdue';
+
+  if (item.nextCalibrationDate) {
+    const due = new Date(item.nextCalibrationDate);
+    if (!Number.isNaN(due.getTime())) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      due.setHours(0, 0, 0, 0);
+      const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return 'overdue';
+      if (diffDays <= 30) return 'due_soon';
+      return 'calibrated';
+    }
+  }
+
+  return item.calibrationStatus || 'untracked';
+}
+
+// Subscribe to maintenance and calibration logs
+export function subscribeToMaintenanceLogs(callback: (logs: MaintenanceLog[]) => void) {
+  const q = query(
+    collection(db, MAINTENANCE_LOGS_COL),
+    orderBy('performedDate', 'desc'),
+    limit(300)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: MaintenanceLog[] = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...(docSnap.data() as Omit<MaintenanceLog, 'id'>),
+      }));
+      callback(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, MAINTENANCE_LOGS_COL);
+    }
+  );
+}
+
+// Add a maintenance or calibration record and sync equipment summary
+export async function addMaintenanceLog(
+  data: {
+    equipment: MedicalEquipment;
+    maintenanceType: MaintenanceLog['maintenanceType'];
+    performedDate: string;
+    performedBy: string;
+    vendorOrUnit?: string;
+    details: string;
+    cost?: number;
+    calibrationResult?: MaintenanceLog['calibrationResult'];
+    nextDueDate?: string;
+    certificateNo?: string;
+    equipmentStatusAfter?: MedicalEquipment['status'];
+  },
+  actorName: string
+): Promise<MaintenanceLog | undefined> {
+  try {
+    const docRef = doc(collection(db, MAINTENANCE_LOGS_COL));
+    const now = new Date().toISOString();
+
+    const payload: MaintenanceLog = {
+      id: docRef.id,
+      equipmentId: data.equipment.id.slice(0, 128),
+      equipmentCode: data.equipment.code.trim().slice(0, 50),
+      equipmentName: data.equipment.name.trim().slice(0, 150),
+      maintenanceType: data.maintenanceType,
+      performedDate: data.performedDate.trim().slice(0, 30),
+      performedBy: data.performedBy.trim().slice(0, 120),
+      details: data.details.trim().slice(0, 600),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (data.vendorOrUnit && data.vendorOrUnit.trim()) {
+      payload.vendorOrUnit = data.vendorOrUnit.trim().slice(0, 150);
+    }
+    if (typeof data.cost === 'number' && Number.isFinite(data.cost) && data.cost >= 0) {
+      payload.cost = Math.min(10000000, data.cost);
+    }
+    if (data.calibrationResult) {
+      payload.calibrationResult = data.calibrationResult;
+    }
+    if (data.nextDueDate && data.nextDueDate.trim()) {
+      payload.nextDueDate = data.nextDueDate.trim().slice(0, 30);
+    }
+    if (data.certificateNo && data.certificateNo.trim()) {
+      payload.certificateNo = data.certificateNo.trim().slice(0, 80);
+    }
+    if (data.equipmentStatusAfter) {
+      payload.equipmentStatusAfter = data.equipmentStatusAfter;
+    }
+
+    await setDoc(docRef, payload);
+
+    // Sync summary fields onto the equipment document
+    const equipUpdates: Partial<MedicalEquipment> = {
+      lastMaintenanceDate: payload.performedDate,
+      updatedAt: now,
+    };
+
+    const isCalibrationEvent =
+      data.maintenanceType === 'calibration' ||
+      (data.calibrationResult && data.calibrationResult !== 'not_applicable');
+
+    if (isCalibrationEvent) {
+      equipUpdates.lastCalibrationDate = payload.performedDate;
+      if (payload.nextDueDate) {
+        equipUpdates.nextCalibrationDate = payload.nextDueDate;
+      }
+
+      if (data.calibrationResult === 'failed') {
+        equipUpdates.calibrationStatus = 'overdue';
+      } else if (payload.nextDueDate) {
+        const due = new Date(payload.nextDueDate);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        due.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        equipUpdates.calibrationStatus =
+          diffDays < 0 ? 'overdue' : diffDays <= 30 ? 'due_soon' : 'calibrated';
+      } else {
+        equipUpdates.calibrationStatus = 'calibrated';
+      }
+    }
+
+    if (data.equipmentStatusAfter) {
+      equipUpdates.status = data.equipmentStatusAfter;
+    }
+
+    const equipRef = doc(db, EQUIPMENT_COL, data.equipment.id);
+    await updateDoc(equipRef, equipUpdates);
+
+    const typeTextMap: Record<MaintenanceLog['maintenanceType'], string> = {
+      preventive: 'บำรุงรักษาตามรอบ',
+      repair: 'ซ่อมแซมแก้ไข',
+      calibration: 'สอบเทียบเครื่องมือ (Calibration)',
+      cleaning: 'ทำความสะอาด/ฆ่าเชื้อ',
+      inspection: 'ตรวจเช็คสภาพ',
+    };
+
+    await addAuditLog(
+      `บันทึก${typeTextMap[data.maintenanceType]}`,
+      `รหัส ${payload.equipmentCode} (${payload.equipmentName}) · ${payload.details.slice(0, 120)}`,
+      actorName
+    );
+
+    return payload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, MAINTENANCE_LOGS_COL);
+  }
+}
+
+// Quick calibration status update (e.g., mark as not_required or set dates directly)
+export async function updateEquipmentCalibrationMeta(
+  equipmentId: string,
+  equipmentCode: string,
+  updates: {
+    calibrationStatus: CalibrationStatus;
+    lastCalibrationDate?: string;
+    nextCalibrationDate?: string;
+  },
+  actorName: string
+) {
+  try {
+    const equipRef = doc(db, EQUIPMENT_COL, equipmentId);
+    const now = new Date().toISOString();
+    await updateDoc(equipRef, {
+      calibrationStatus: updates.calibrationStatus,
+      lastCalibrationDate: updates.lastCalibrationDate || '',
+      nextCalibrationDate: updates.nextCalibrationDate || '',
+      updatedAt: now,
+    });
+    await addAuditLog(
+      'อัปเดตสถานะการสอบเทียบ',
+      `รหัส ${equipmentCode} · สถานะสอบเทียบ: ${updates.calibrationStatus}`,
+      actorName
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${EQUIPMENT_COL}/${equipmentId}`);
+  }
+}
+
+// Delete a maintenance log entry
+export async function deleteMaintenanceLog(
+  log: MaintenanceLog,
+  actorName: string
+) {
+  try {
+    const docRef = doc(db, MAINTENANCE_LOGS_COL, log.id);
+    await deleteDoc(docRef);
+    await addAuditLog(
+      'ลบประวัติการบำรุงรักษา',
+      `รหัส ${log.equipmentCode} · รายการวันที่ ${log.performedDate}`,
+      actorName
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${MAINTENANCE_LOGS_COL}/${log.id}`);
   }
 }
 

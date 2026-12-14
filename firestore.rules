@@ -38,6 +38,36 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
     }
 
+    function isValidMaintenanceLog(data) {
+      return data.keys().hasAll([
+          'id', 'equipmentId', 'equipmentCode', 'equipmentName',
+          'maintenanceType', 'performedDate', 'performedBy', 'details',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'equipmentId', 'equipmentCode', 'equipmentName',
+          'maintenanceType', 'performedDate', 'performedBy', 'vendorOrUnit',
+          'details', 'cost', 'calibrationResult', 'nextDueDate',
+          'certificateNo', 'equipmentStatusAfter', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.equipmentId is string && data.equipmentId.size() > 0 && data.equipmentId.size() <= 128
+        && data.equipmentCode is string && data.equipmentCode.size() > 0 && data.equipmentCode.size() <= 50
+        && data.equipmentName is string && data.equipmentName.size() > 0 && data.equipmentName.size() <= 150
+        && data.maintenanceType in ['preventive', 'repair', 'calibration', 'cleaning', 'inspection']
+        && data.performedDate is string && data.performedDate.size() > 0 && data.performedDate.size() <= 30
+        && data.performedBy is string && data.performedBy.size() > 0 && data.performedBy.size() <= 120
+        && (!('vendorOrUnit' in data) || (data.vendorOrUnit is string && data.vendorOrUnit.size() <= 150))
+        && data.details is string && data.details.size() > 0 && data.details.size() <= 600
+        && (!('cost' in data) || (data.cost is number && data.cost >= 0 && data.cost <= 10000000))
+        && (!('calibrationResult' in data) || data.calibrationResult in ['passed', 'adjusted_passed', 'failed', 'not_applicable'])
+        && (!('nextDueDate' in data) || (data.nextDueDate is string && data.nextDueDate.size() <= 30))
+        && (!('certificateNo' in data) || (data.certificateNo is string && data.certificateNo.size() <= 80))
+        && (!('equipmentStatusAfter' in data) || data.equipmentStatusAfter in ['available', 'borrowed', 'maintenance', 'reserved'])
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
     // Admins collection: managed by super admin
     match /admins/{adminId} {
       allow read: if true;
@@ -68,6 +98,13 @@ service cloud.firestore {
       allow read: if true;
       allow create: if true;
       allow update, delete: if false;
+    }
+
+    // Maintenance & calibration logs per equipment
+    match /maintenanceLogs/{logId} {
+      allow read: if true;
+      allow create, update: if isValidId(logId) && isValidMaintenanceLog(request.resource.data);
+      allow delete: if isValidId(logId);
     }
 
     // Test connection document

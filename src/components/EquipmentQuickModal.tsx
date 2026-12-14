@@ -3,6 +3,8 @@ import { MedicalEquipment, LoanRecord } from '../types';
 import { EquipmentStatusBadge } from './EquipmentManagement';
 import { StatusBadge } from './DashboardView';
 import { formatThaiDate, getDaysRemaining } from '../utils/pdpa';
+import { getEffectiveCalibrationStatus } from '../services/dbService';
+import { CalibrationBadge } from './EquipmentMaintenanceModal';
 import {
   X,
   MapPin,
@@ -22,6 +24,7 @@ interface EquipmentQuickModalProps {
   onBorrowItem: (equipId: string) => void;
   onOpenLoanDetail: (loan: LoanRecord) => void;
   onOpenQRCode: (equipment: MedicalEquipment) => void;
+  onOpenMaintenance?: (equipment: MedicalEquipment) => void;
 }
 
 export const EquipmentQuickModal: React.FC<EquipmentQuickModalProps> = ({
@@ -31,6 +34,7 @@ export const EquipmentQuickModal: React.FC<EquipmentQuickModalProps> = ({
   onBorrowItem,
   onOpenLoanDetail,
   onOpenQRCode,
+  onOpenMaintenance,
 }) => {
   // Find active (non-terminal) loan for this equipment
   const activeLoan = loans.find(
@@ -104,6 +108,10 @@ export const EquipmentQuickModal: React.FC<EquipmentQuickModalProps> = ({
             <div className="flex justify-between gap-4">
               <span className="text-slate-500">สภาพอุปกรณ์:</span>
               <span className="font-medium text-slate-800 text-right">{equipment.condition}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-slate-500">สถานะสอบเทียบ:</span>
+              <CalibrationBadge status={getEffectiveCalibrationStatus(equipment)} />
             </div>
             {equipment.notes && (
               <div className="flex justify-between gap-4">
@@ -191,14 +199,28 @@ export const EquipmentQuickModal: React.FC<EquipmentQuickModalProps> = ({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => onOpenQRCode(equipment)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 text-xs font-semibold transition"
-            >
-              <QrCode className="w-4 h-4 text-teal-700" />
-              <span>ดู / ดาวน์โหลด / พิมพ์ QR Code อุปกรณ์นี้</span>
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {onOpenMaintenance && (
+                <button
+                  type="button"
+                  onClick={() => onOpenMaintenance(equipment)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 px-3 py-2.5 text-xs font-semibold transition"
+                >
+                  <Wrench className="w-4 h-4 text-sky-700" />
+                  <span>ประวัติซ่อมบำรุง / สอบเทียบ</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenQRCode(equipment)}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2.5 text-xs font-semibold transition ${
+                  onOpenMaintenance ? '' : 'sm:col-span-2'
+                }`}
+              >
+                <QrCode className="w-4 h-4 text-teal-700" />
+                <span>ดู / พิมพ์ QR Code</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

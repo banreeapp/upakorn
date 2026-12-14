@@ -14,6 +14,7 @@ import {
   Check,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { LocationPickerMap, Coordinates } from './LocationPickerMap';
 
 interface NewLoanModalProps {
   equipment: MedicalEquipment[];
@@ -49,6 +50,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
   const [patientAddress, setPatientAddress] = useState('12 หมู่ 2');
   const [subdistrict, setSubdistrict] = useState<Subdistrict>('ดอนพุด');
   const [landmark, setLandmark] = useState('ใกล้ รพ.สต. เข้าซอยตรงข้ามวัด');
+  const [patientCoords, setPatientCoords] = useState<Coordinates | null>(null);
 
   // Caregiver / Borrower Info
   const [caregiverName, setCaregiverName] = useState('');
@@ -118,6 +120,9 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
           patientAddress: patientAddress.trim(),
           subdistrict,
           landmark: landmark.trim(),
+          patientLat: patientCoords?.lat,
+          patientLng: patientCoords?.lng,
+          locationPinnedAt: patientCoords ? new Date().toISOString() : undefined,
           caregiverName: caregiverName.trim(),
           caregiverRelation: caregiverRelation.trim(),
           caregiverPhone: caregiverPhone.trim(),
@@ -314,6 +319,17 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
                   value={landmark}
                   onChange={(e) => setLandmark(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-hidden"
+                />
+              </div>
+
+              <div className="sm:col-span-12">
+                <LocationPickerMap
+                  lat={patientCoords?.lat}
+                  lng={patientCoords?.lng}
+                  onChange={setPatientCoords}
+                  height={220}
+                  label="ปักหมุดพิกัด GPS บ้านผู้ป่วย / ผู้ยืม (ไม่บังคับ - ช่วยนำทางส่งมอบอุปกรณ์)"
+                  patientName={patientName || undefined}
                 />
               </div>
 
