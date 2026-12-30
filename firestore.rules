@@ -68,6 +68,39 @@ service cloud.firestore {
         && data.updatedAt is string && data.updatedAt.size() <= 64;
     }
 
+    function isValidReminderLog(data) {
+      return data.keys().hasAll([
+          'id', 'loanId', 'requestNo', 'equipmentId', 'equipmentCode',
+          'equipmentName', 'patientName', 'caregiverName', 'recipientPhone',
+          'channel', 'reminderType', 'expectedReturnDate', 'message',
+          'sentBy', 'sentAt', 'status'
+        ])
+        && data.keys().hasOnly([
+          'id', 'loanId', 'requestNo', 'equipmentId', 'equipmentCode',
+          'equipmentName', 'patientName', 'caregiverName', 'recipientPhone',
+          'recipientLineId', 'channel', 'reminderType', 'expectedReturnDate',
+          'message', 'sentBy', 'sentAt', 'status', 'note'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.loanId is string && data.loanId.size() > 0 && data.loanId.size() <= 128
+        && data.requestNo is string && data.requestNo.size() > 0 && data.requestNo.size() <= 50
+        && data.equipmentId is string && data.equipmentId.size() > 0 && data.equipmentId.size() <= 128
+        && data.equipmentCode is string && data.equipmentCode.size() > 0 && data.equipmentCode.size() <= 50
+        && data.equipmentName is string && data.equipmentName.size() > 0 && data.equipmentName.size() <= 150
+        && data.patientName is string && data.patientName.size() > 0 && data.patientName.size() <= 150
+        && data.caregiverName is string && data.caregiverName.size() > 0 && data.caregiverName.size() <= 150
+        && data.recipientPhone is string && data.recipientPhone.size() <= 30
+        && (!('recipientLineId' in data) || (data.recipientLineId is string && data.recipientLineId.size() <= 100))
+        && data.channel in ['line', 'sms', 'copy_message', 'phone']
+        && data.reminderType in ['upcoming', 'due_today', 'overdue', 'custom']
+        && data.expectedReturnDate is string && data.expectedReturnDate.size() > 0 && data.expectedReturnDate.size() <= 30
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 1000
+        && data.sentBy is string && data.sentBy.size() > 0 && data.sentBy.size() <= 120
+        && data.sentAt is string && data.sentAt.size() > 0 && data.sentAt.size() <= 64
+        && data.status in ['sent', 'logged']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300));
+    }
+
     // Admins collection: managed by super admin
     match /admins/{adminId} {
       allow read: if true;
@@ -104,6 +137,14 @@ service cloud.firestore {
     match /maintenanceLogs/{logId} {
       allow read: if true;
       allow create, update: if isValidId(logId) && isValidMaintenanceLog(request.resource.data);
+      allow delete: if isValidId(logId);
+    }
+
+    // Return reminder notification logs (immutable history; admin/staff can create or remove invalid entries)
+    match /reminderLogs/{logId} {
+      allow read: if true;
+      allow create: if isValidId(logId) && isValidReminderLog(request.resource.data) && request.resource.data.id == logId;
+      allow update: if false;
       allow delete: if isValidId(logId);
     }
 

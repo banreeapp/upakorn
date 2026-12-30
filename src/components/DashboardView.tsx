@@ -5,6 +5,7 @@ import {
   Subdistrict,
   AppUser,
   SystemSettings,
+  ReminderLog,
 } from '../types';
 import { DEFAULT_SYSTEM_SETTINGS } from '../services/dbService';
 import {
@@ -21,8 +22,12 @@ import {
   Building2,
   QrCode,
   FileBarChart2,
+  Package,
+  Bell,
+  MessageCircle,
+  Database,
 } from 'lucide-react';
-import { formatThaiDate, getDaysRemaining, maskIdCard } from '../utils/pdpa';
+import { formatThaiDate, formatThaiDateTime, getDaysRemaining, maskIdCard } from '../utils/pdpa';
 import { DashboardCharts } from './DashboardCharts';
 import { CategoryDemandChart } from './CategoryDemandChart';
 import { FacilityLoanChart } from './FacilityLoanChart';
@@ -30,8 +35,11 @@ import { FacilityLoanChart } from './FacilityLoanChart';
 interface DashboardViewProps {
   equipment: MedicalEquipment[];
   loans: LoanRecord[];
+  reminderLogs?: ReminderLog[];
+  lastSyncedAt?: string;
   onSelectLoan: (loan: LoanRecord) => void;
-  onNavigateTab: (tab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit') => void;
+  onOpenReminder?: (loan: LoanRecord) => void;
+  onNavigateTab: (tab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit' | 'reminders') => void;
   onOpenNewLoan: () => void;
   onOpenScanner: () => void;
   onOpenMonthlyReport?: () => void;
@@ -42,29 +50,38 @@ interface DashboardViewProps {
 export const DashboardView: React.FC<DashboardViewProps> = ({
   equipment,
   loans,
+  reminderLogs = [],
+  lastSyncedAt,
   onSelectLoan,
+  onOpenReminder,
   onNavigateTab,
   onOpenNewLoan,
   onOpenScanner,
   onOpenMonthlyReport,
   systemSettings = DEFAULT_SYSTEM_SETTINGS,
 }) => {
-  // Metric counts
+  // Metric counts (real-time from Firebase Firestore)
   const totalEquip = equipment.length;
   const availableEquip = equipment.filter((e) => e.status === 'available').length;
   const borrowedEquip = equipment.filter((e) => e.status === 'borrowed').length;
+  const reservedEquip = equipment.filter((e) => e.status === 'reserved').length;
   const maintenanceEquip = equipment.filter((e) => e.status === 'maintenance').length;
+
+  const borrowedPct = totalEquip > 0 ? Math.round((borrowedEquip / totalEquip) * 100) : 0;
+  const availablePct = totalEquip > 0 ? Math.round((availableEquip / totalEquip) * 100) : 0;
 
   const pendingLoans = loans.filter((l) => l.status === 'pending_approval');
   const approvedLoans = loans.filter((l) => l.status === 'approved');
   const activeLoans = loans.filter((l) => l.status === 'delivered');
   const returnedLoans = loans.filter((l) => l.status === 'returned');
 
-  // Overdue check
-  const overdueLoans = activeLoans.filter((l) => {
+  // Overdue & due-soon (≤ 7 days) check
+  const overdueLoans = activeLoans.filter((l) => getDaysRemaining(l.expectedReturnDate).isOverdue);
+  const dueSoonLoans = activeLoans.filter((l) => {
     const check = getDaysRemaining(l.expectedReturnDate);
-    return check.isOverdue;
+    return !check.isOverdue && check.days <= 7;
   });
+  const urgentReminderLoans = [...overdueLoans, ...dueSoonLoans];
 
   // Subdistrict distribution
   const subdistricts: Subdistrict[] = ['ดอนพุด', 'ดงตะงาว', 'บ้านหลวง', 'ไผ่หลิ่ว'];
@@ -143,41 +160,206 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="absolute -right-12 -bottom-16 w-64 h-64 rounded-full bg-teal-500/15 pointer-events-none blur-2xl" />
       </div>
 
-      {/* Overdue Warning Alert if any */}
-      {overdueLoans.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-xs">
-          <div className="flex items-start gap-3">
-            <div className="rounded-lg bg-amber-100 p-2 text-amber-800">
+      {/* Staff Real-Time Equipment Summary Panel (Firebase: upakorn-b68e3) */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-sm sm:text-base font-bold text-slate-800 font-['Prompt'] flex items-center gap-2">
+              <Package className="w-4 h-4 text-teal-600" />
+              <span>สรุปข้อมูลอุปกรณ์การแพทย์สำหรับเจ้าหน้าที่ (เรียลไทม์)</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              อัปเดตอัตโนมัติจากฐานข้อมูล Firebase โปรเจกต์ <strong className="font-mono text-slate-700">upakorn-b68e3</strong>
+              {lastSyncedAt ? ` · ซิงค์ล่าสุด ${formatThaiDateTime(lastSyncedAt)}` : ''}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+              <Database className="w-3 h-3 text-emerald-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>เชื่อมต่อสด</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('reminders')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#06C755] hover:bg-[#05b34c] text-white px-3 py-1.5 text-[11px] font-semibold shadow-2xs transition"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>ศูนย์แจ้งเตือนคืน</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {/* Total Equipment */}
+          <div
+            onClick={() => onNavigateTab('equipment')}
+            className="cursor-pointer rounded-2xl border border-slate-200 bg-slate-50/80 hover:border-teal-300 p-4 transition"
+          >
+            <div className="flex items-center justify-between text-xs text-slate-600">
+              <span className="font-semibold">อุปกรณ์ทั้งหมด</span>
+              <div className="w-9 h-9 rounded-xl bg-slate-200/80 text-slate-700 flex items-center justify-center">
+                <Package className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-slate-900 font-['Prompt']">
+                {totalEquip}
+              </span>
+              <span className="text-xs text-slate-500">ชิ้นในคลัง</span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              รวมซ่อมบำรุง {maintenanceEquip} ชิ้น · จองรอส่ง {reservedEquip} ชิ้น
+            </p>
+          </div>
+
+          {/* Currently Borrowed */}
+          <div
+            onClick={() => onNavigateTab('loans')}
+            className="cursor-pointer rounded-2xl border border-teal-200 bg-teal-50/60 hover:border-teal-400 p-4 transition"
+          >
+            <div className="flex items-center justify-between text-xs text-teal-900">
+              <span className="font-semibold">อุปกรณ์ที่กำลังถูกยืม</span>
+              <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+                <HeartHandshake className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-teal-700 font-['Prompt']">
+                {borrowedEquip}
+              </span>
+              <span className="text-xs text-teal-700/80">ชิ้น ({borrowedPct}%)</span>
+            </div>
+            <div className="mt-2 w-full bg-teal-100 h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-teal-600 h-full rounded-full transition-all duration-500"
+                style={{ width: `${borrowedPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Remaining / Available */}
+          <div
+            onClick={() => onNavigateTab('equipment')}
+            className="cursor-pointer rounded-2xl border border-emerald-200 bg-emerald-50/60 hover:border-emerald-400 p-4 transition"
+          >
+            <div className="flex items-center justify-between text-xs text-emerald-900">
+              <span className="font-semibold">อุปกรณ์คงเหลือ (พร้อมยืม)</span>
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <Bed className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-emerald-700 font-['Prompt']">
+                {availableEquip}
+              </span>
+              <span className="text-xs text-emerald-700/80">ชิ้น ({availablePct}%)</span>
+            </div>
+            <div className="mt-2 w-full bg-emerald-100 h-1.5 rounded-full overflow-hidden">
+              <div
+                className="bg-emerald-600 h-full rounded-full transition-all duration-500"
+                style={{ width: `${availablePct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Due Reminder Status */}
+          <div
+            onClick={() => onNavigateTab('reminders')}
+            className={`cursor-pointer rounded-2xl border p-4 transition ${
+              overdueLoans.length > 0
+                ? 'border-rose-200 bg-rose-50/70 hover:border-rose-400'
+                : 'border-amber-200 bg-amber-50/60 hover:border-amber-400'
+            }`}
+          >
+            <div className="flex items-center justify-between text-xs text-slate-800">
+              <span className="font-semibold">ต้องแจ้งเตือนกำหนดคืน</span>
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                  overdueLoans.length > 0
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-amber-100 text-amber-700'
+                }`}
+              >
+                <Bell className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span
+                className={`text-3xl font-bold font-['Prompt'] ${
+                  overdueLoans.length > 0 ? 'text-rose-700' : 'text-amber-700'
+                }`}
+              >
+                {urgentReminderLoans.length}
+              </span>
+              <span className="text-xs text-slate-600">รายการ</span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-600">
+              เกินกำหนด {overdueLoans.length} · ใกล้ครบ {dueSoonLoans.length} · แจ้งแล้ว {reminderLogs.length} ครั้ง
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Overdue & Upcoming Return Reminder Alert */}
+      {urgentReminderLoans.length > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+            <div className="rounded-lg bg-amber-100 p-2 text-amber-800 shrink-0 self-start">
               <AlertTriangle className="w-5 h-5" />
             </div>
-            <div className="flex-1">
-              <h4 className="font-semibold text-amber-900 text-sm">
-                แจ้งเตือน: มีอุปกรณ์เกินกำหนดส่งคืน {overdueLoans.length} รายการ
-              </h4>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold text-amber-900 text-sm">
+                  แจ้งเตือนกำหนดคืน: เกินกำหนด {overdueLoans.length} รายการ · ใกล้ครบใน 7 วัน {dueSoonLoans.length} รายการ
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('reminders')}
+                  className="text-xs font-semibold text-amber-900 underline hover:text-amber-700"
+                >
+                  เปิดศูนย์แจ้งเตือนคืนทั้งหมด →
+                </button>
+              </div>
               <p className="text-xs text-amber-700 mt-0.5">
-                กรุณาประสานงานผู้ดูแลหรือ อสม. ประจำตำบลเพื่อติดตามการฟื้นตัวหรือประสานการรับคืน
+                กดปุ่มแจ้งเตือนเพื่อส่งข้อความผ่าน LINE หรือ SMS ให้ผู้ป่วย/ญาติ พร้อมบันทึกประวัติลง Firebase ทันที
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {overdueLoans.slice(0, 3).map((l) => (
-                  <button
-                    key={l.id}
-                    onClick={() => onSelectLoan(l)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-amber-900 border border-amber-200 shadow-xs hover:bg-amber-100/50"
-                  >
-                    <span>{l.patientName}</span>
-                    <span className="text-rose-600 font-bold">
-                      ({getDaysRemaining(l.expectedReturnDate).label})
-                    </span>
-                  </button>
-                ))}
-                {overdueLoans.length > 3 && (
-                  <button
-                    onClick={() => onNavigateTab('loans')}
-                    className="text-xs font-semibold text-amber-800 underline self-center"
-                  >
-                    ดูทั้งหมด {overdueLoans.length} รายการ →
-                  </button>
-                )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {urgentReminderLoans.slice(0, 4).map((l) => {
+                  const status = getDaysRemaining(l.expectedReturnDate);
+                  return (
+                    <div
+                      key={l.id}
+                      className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-xs border border-amber-200 shadow-2xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectLoan(l)}
+                        className="font-medium text-slate-800 hover:text-teal-700 hover:underline"
+                      >
+                        {l.patientName}{' '}
+                        <span
+                          className={`font-bold ${
+                            status.isOverdue ? 'text-rose-600' : 'text-amber-700'
+                          }`}
+                        >
+                          ({status.label})
+                        </span>
+                      </button>
+                      {onOpenReminder && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenReminder(l)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white px-2 py-0.5 text-[10px] font-semibold transition"
+                          title="ส่งข้อความแจ้งเตือนผ่าน LINE / SMS"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          <span>แจ้งเตือน</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

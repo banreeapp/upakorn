@@ -56,6 +56,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
   const [caregiverName, setCaregiverName] = useState('');
   const [caregiverRelation, setCaregiverRelation] = useState('บุตร');
   const [caregiverPhone, setCaregiverPhone] = useState('');
+  const [caregiverLineId, setCaregiverLineId] = useState('');
   const [caregiverIdCard, setCaregiverIdCard] = useState('');
 
   // Dates
@@ -126,6 +127,7 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
           caregiverName: caregiverName.trim(),
           caregiverRelation: caregiverRelation.trim(),
           caregiverPhone: caregiverPhone.trim(),
+          caregiverLineId: caregiverLineId.trim() || undefined,
           caregiverIdCard: caregiverIdCard.replace(/\D/g, ''),
           requestDate,
           expectedReturnDate,
@@ -407,6 +409,20 @@ export const NewLoanModal: React.FC<NewLoanModalProps> = ({
                   placeholder="13 หลัก"
                   value={caregiverIdCard}
                   onChange={(e) => setCaregiverIdCard(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-teal-500 focus:outline-hidden"
+                />
+              </div>
+
+              <div className="sm:col-span-12">
+                <label className="font-medium text-slate-700 block mb-1">
+                  LINE ID ผู้ยืม / ญาติ (ไม่บังคับ - ใช้สำหรับแจ้งเตือนกำหนดคืนอุปกรณ์):
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  placeholder="เช่น @somchai_care หรือ line_id"
+                  value={caregiverLineId}
+                  onChange={(e) => setCaregiverLineId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-teal-500 focus:outline-hidden"
                 />
               </div>

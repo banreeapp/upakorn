@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LoanRecord, AppUser } from '../types';
+import { LoanRecord, AppUser, ReminderLog } from '../types';
 import {
   formatThaiDate,
   formatThaiDateTime,
@@ -27,6 +27,7 @@ import {
   Edit2,
   Trash2,
   Save,
+  MessageCircle,
 } from 'lucide-react';
 import {
   approveLoan,
@@ -47,6 +48,8 @@ interface LoanDetailModalProps {
   loan: LoanRecord;
   onClose: () => void;
   onOpenPrint: (loan: LoanRecord) => void;
+  onOpenReminder?: (loan: LoanRecord) => void;
+  reminderLogs?: ReminderLog[];
   currentUser: AppUser;
 }
 
@@ -54,8 +57,11 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
   loan,
   onClose,
   onOpenPrint,
+  onOpenReminder,
+  reminderLogs = [],
   currentUser,
 }) => {
+  const loanReminderCount = reminderLogs.filter((r) => r.loanId === loan.id).length;
   // PDPA view toggle for authorized staff
   const [showFullPDPA, setShowFullPDPA] = useState(false);
 
@@ -109,6 +115,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
   const [editCaregiverName, setEditCaregiverName] = useState(loan.caregiverName);
   const [editCaregiverRelation, setEditCaregiverRelation] = useState(loan.caregiverRelation);
   const [editCaregiverPhone, setEditCaregiverPhone] = useState(loan.caregiverPhone);
+  const [editCaregiverLineId, setEditCaregiverLineId] = useState(loan.caregiverLineId || '');
   const [editCaregiverIdCard, setEditCaregiverIdCard] = useState(loan.caregiverIdCard);
   const [editRequestDate, setEditRequestDate] = useState(loan.requestDate);
   const [editExpectedReturnDate, setEditExpectedReturnDate] = useState(loan.expectedReturnDate);
@@ -228,6 +235,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
     setEditCaregiverName(loan.caregiverName);
     setEditCaregiverRelation(loan.caregiverRelation);
     setEditCaregiverPhone(loan.caregiverPhone);
+    setEditCaregiverLineId(loan.caregiverLineId || '');
     setEditCaregiverIdCard(loan.caregiverIdCard);
     setEditRequestDate(loan.requestDate);
     setEditExpectedReturnDate(loan.expectedReturnDate);
@@ -293,6 +301,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
           caregiverName: editCaregiverName.trim(),
           caregiverRelation: editCaregiverRelation.trim(),
           caregiverPhone: editCaregiverPhone.trim(),
+          caregiverLineId: editCaregiverLineId.trim() || undefined,
           caregiverIdCard: editCaregiverIdCard.replace(/\D/g, ''),
           requestDate: editRequestDate,
           expectedReturnDate: editExpectedReturnDate,
@@ -625,6 +634,14 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
                     {showFullPDPA ? formatPhone(loan.caregiverPhone) : maskPhone(loan.caregiverPhone)}
                   </span>
                 </div>
+                {loan.caregiverLineId && (
+                  <div className="grid grid-cols-3 gap-1">
+                    <span className="text-slate-400">LINE ID:</span>
+                    <span className="col-span-2 font-mono font-medium text-emerald-700">
+                      {loan.caregiverLineId}
+                    </span>
+                  </div>
+                )}
                 {loan.purposeNotes && (
                   <div className="grid grid-cols-3 gap-1 pt-1">
                     <span className="text-slate-400">วัตถุประสงค์:</span>
@@ -830,6 +847,21 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
                   <RotateCcw className="w-4 h-4" />
                   บันทึกการรับคืนอุปกรณ์ (Step ๔)
                 </button>
+                {onOpenReminder && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenReminder(loan)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#06C755] hover:bg-[#05b04b] text-white px-4 py-2 text-xs font-semibold shadow-xs transition"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>แจ้งเตือนคืน (LINE / SMS)</span>
+                    {loanReminderCount > 0 && (
+                      <span className="bg-white/25 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
+                        {loanReminderCount}
+                      </span>
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onOpenPrint(loan)}
@@ -1367,6 +1399,17 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
                     maxLength={17}
                     value={editCaregiverIdCard}
                     onChange={(e) => setEditCaregiverIdCard(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-teal-500 focus:outline-hidden"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="font-medium text-slate-700 block mb-1">LINE ID ผู้ยืม / ญาติ (สำหรับแจ้งเตือนกำหนดคืน):</label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    placeholder="เช่น @somchai_care หรือ line_id"
+                    value={editCaregiverLineId}
+                    onChange={(e) => setEditCaregiverLineId(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono focus:border-teal-500 focus:outline-hidden"
                   />
                 </div>

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { LoanRecord, Subdistrict, AppUser } from '../types';
+import { LoanRecord, Subdistrict, AppUser, ReminderLog } from '../types';
 import {
   Search,
   Filter,
@@ -19,6 +19,7 @@ import {
   List,
   FileBarChart2,
   Navigation,
+  MessageCircle,
 } from 'lucide-react';
 import {
   formatThaiDate,
@@ -33,7 +34,9 @@ import { buildGoogleMapsUrl } from './LocationPickerMap';
 
 interface LoanManagementProps {
   loans: LoanRecord[];
+  reminderLogs?: ReminderLog[];
   onSelectLoan: (loan: LoanRecord) => void;
+  onOpenReminder?: (loan: LoanRecord) => void;
   onOpenNewLoan: () => void;
   onOpenPrint: (loan: LoanRecord) => void;
   onOpenMonthlyReport?: () => void;
@@ -42,11 +45,20 @@ interface LoanManagementProps {
 
 export const LoanManagement: React.FC<LoanManagementProps> = ({
   loans,
+  reminderLogs = [],
   onSelectLoan,
+  onOpenReminder,
   onOpenNewLoan,
   onOpenPrint,
   onOpenMonthlyReport,
 }) => {
+  const reminderCountByLoan = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const log of reminderLogs) {
+      map[log.loanId] = (map[log.loanId] || 0) + 1;
+    }
+    return map;
+  }, [reminderLogs]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedSubdistrict, setSelectedSubdistrict] = useState<string>('all');
@@ -368,6 +380,22 @@ export const LoanManagement: React.FC<LoanManagementProps> = ({
                           className="flex items-center justify-end gap-1.5"
                           onClick={(e) => e.stopPropagation()}
                         >
+                          {onOpenReminder && loan.status === 'delivered' && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenReminder(loan)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 text-[11px] font-semibold transition"
+                              title="ส่งแจ้งเตือนกำหนดคืนผ่าน LINE / SMS"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span className="hidden xl:inline">แจ้งเตือน</span>
+                              {(reminderCountByLoan[loan.id] || 0) > 0 && (
+                                <span className="text-[9px] bg-emerald-600 text-white rounded-full px-1 font-bold">
+                                  {reminderCountByLoan[loan.id]}
+                                </span>
+                              )}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onSelectLoan(loan)}
@@ -476,6 +504,22 @@ export const LoanManagement: React.FC<LoanManagementProps> = ({
                         <Navigation className="w-3 h-3" />
                         <span>นำทาง</span>
                       </a>
+                    )}
+                    {onOpenReminder && loan.status === 'delivered' && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenReminder(loan)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md transition"
+                        title="แจ้งเตือนกำหนดคืนผ่าน LINE / SMS"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        <span>แจ้งเตือน</span>
+                        {(reminderCountByLoan[loan.id] || 0) > 0 && (
+                          <span className="text-[9px] bg-emerald-600 text-white rounded-full px-1 font-bold">
+                            {reminderCountByLoan[loan.id]}
+                          </span>
+                        )}
+                      </button>
                     )}
                     <button
                       type="button"

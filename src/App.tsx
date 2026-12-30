@@ -16,6 +16,7 @@ import {
   AppUser,
   SystemSettings,
   MaintenanceLog,
+  ReminderLog,
 } from './types';
 import {
   subscribeToEquipment,
@@ -24,10 +25,12 @@ import {
   subscribeToAdmins,
   subscribeToSystemSettings,
   subscribeToMaintenanceLogs,
+  subscribeToReminderLogs,
   seedInitialEquipmentIfEmpty,
   SUPER_ADMIN_UID,
   DEFAULT_SYSTEM_SETTINGS,
 } from './services/dbService';
+import { getDaysRemaining } from './utils/pdpa';
 import { testConnection } from './firebase';
 import { Header } from './components/Header';
 import { DashboardView } from './components/DashboardView';
@@ -44,6 +47,8 @@ import { EquipmentQRCodeModal } from './components/EquipmentQRCodeModal';
 import { MonthlyReportPrintModal } from './components/MonthlyReportPrintModal';
 import { DeploymentGuideModal } from './components/DeploymentGuideModal';
 import { EquipmentMaintenanceModal } from './components/EquipmentMaintenanceModal';
+import { ReminderCenterView } from './components/ReminderCenterView';
+import { ReturnReminderModal } from './components/ReturnReminderModal';
 import {
   Layers,
   FileText,
@@ -55,11 +60,12 @@ import {
   Crown,
   Phone,
   BookOpen,
+  Bell,
 } from 'lucide-react';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit' | 'admin'
+    'overview' | 'loans' | 'equipment' | 'reminders' | 'new_loan' | 'audit' | 'admin'
   >('overview');
 
   const [equipment, setEquipment] = useState<MedicalEquipment[]>([]);
@@ -67,6 +73,8 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
   const [maintenanceLogs, setMaintenanceLogs] = useState<MaintenanceLog[]>([]);
+  const [reminderLogs, setReminderLogs] = useState<ReminderLog[]>([]);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
 
   // Current session user initialized with Super Administrator credentials
@@ -80,6 +88,7 @@ export default function App() {
 
   // Modal states
   const [selectedLoan, setSelectedLoan] = useState<LoanRecord | null>(null);
+  const [reminderLoan, setReminderLoan] = useState<LoanRecord | null>(null);
   const [printLoan, setPrintLoan] = useState<LoanRecord | null>(null);
   const [showNewLoanModal, setShowNewLoanModal] = useState(false);
   const [preselectedEquipId, setPreselectedEquipId] = useState<string | undefined>();
@@ -109,12 +118,22 @@ export default function App() {
     seedInitialEquipmentIfEmpty();
 
     // 3. Real-time subscriptions
-    const unsubEquip = subscribeToEquipment((items) => setEquipment(items));
-    const unsubLoans = subscribeToLoans((items) => setLoans(items));
+    const unsubEquip = subscribeToEquipment((items) => {
+      setEquipment(items);
+      setLastSyncedAt(new Date().toISOString());
+    });
+    const unsubLoans = subscribeToLoans((items) => {
+      setLoans(items);
+      setLastSyncedAt(new Date().toISOString());
+    });
     const unsubLogs = subscribeToAuditLogs((items) => setAuditLogs(items));
     const unsubAdmins = subscribeToAdmins((items) => setAdmins(items));
     const unsubSettings = subscribeToSystemSettings((settings) => setSystemSettings(settings));
     const unsubMaintenance = subscribeToMaintenanceLogs((items) => setMaintenanceLogs(items));
+    const unsubReminders = subscribeToReminderLogs(
+      (items) => setReminderLogs(items),
+      (ts) => setLastSyncedAt(ts)
+    );
 
     return () => {
       unsubEquip();
@@ -123,6 +142,7 @@ export default function App() {
       unsubAdmins();
       unsubSettings();
       unsubMaintenance();
+      unsubReminders();
     };
   }, []);
 
@@ -153,6 +173,11 @@ export default function App() {
     : null;
 
   const pendingLoansCount = loans.filter((l) => l.status === 'pending_approval').length;
+  const reminderAlertCount = loans.filter((l) => {
+    if (l.status !== 'delivered') return false;
+    const check = getDaysRemaining(l.expectedReturnDate);
+    return check.isOverdue || check.days <= 7;
+  }).length;
 
   const handleOpenBorrowItem = (equipId: string) => {
     setPreselectedEquipId(equipId);
@@ -196,6 +221,7 @@ export default function App() {
         currentUser={currentUser}
         setCurrentUser={setCurrentUser}
         pendingCount={pendingLoansCount}
+        reminderAlertCount={reminderAlertCount}
         onOpenNewLoan={handleOpenNewLoanGeneral}
         onOpenScanner={() => setShowScannerModal(true)}
         systemSettings={systemSettings}
@@ -213,7 +239,10 @@ export default function App() {
           <DashboardView
             equipment={equipment}
             loans={loans}
+            reminderLogs={reminderLogs}
+            lastSyncedAt={lastSyncedAt}
             onSelectLoan={(loan) => setSelectedLoan(loan)}
+            onOpenReminder={(loan) => setReminderLoan(loan)}
             onNavigateTab={(tab) => setActiveTab(tab)}
             onOpenNewLoan={handleOpenNewLoanGeneral}
             onOpenScanner={() => setShowScannerModal(true)}
@@ -226,7 +255,9 @@ export default function App() {
         {activeTab === 'loans' && (
           <LoanManagement
             loans={loans}
+            reminderLogs={reminderLogs}
             onSelectLoan={(loan) => setSelectedLoan(loan)}
+            onOpenReminder={(loan) => setReminderLoan(loan)}
             onOpenNewLoan={handleOpenNewLoanGeneral}
             onOpenPrint={(loan) => setPrintLoan(loan)}
             onOpenMonthlyReport={() => setShowMonthlyReportModal(true)}
@@ -243,6 +274,16 @@ export default function App() {
             onQuickInspect={(item) => setQuickEquipId(item.id)}
             currentUser={currentUser}
             locations={systemSettings.locations}
+          />
+        )}
+
+        {activeTab === 'reminders' && (
+          <ReminderCenterView
+            loans={loans}
+            reminderLogs={reminderLogs}
+            currentUser={currentUser}
+            onOpenReminder={(loan) => setReminderLoan(loan)}
+            onSelectLoan={(loan) => setSelectedLoan(loan)}
           />
         )}
 
@@ -313,6 +354,21 @@ export default function App() {
           </button>
 
           <button
+            onClick={() => setActiveTab('reminders')}
+            className={`relative flex flex-col items-center py-1 px-2 text-[10px] font-medium transition ${
+              activeTab === 'reminders'
+                ? 'text-teal-700 font-semibold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Bell className="w-5 h-5 mb-0.5" />
+            <span>แจ้งเตือน</span>
+            {reminderAlertCount > 0 && (
+              <span className="absolute top-0 right-1 w-2 h-2 rounded-full bg-rose-500" />
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveTab('admin')}
             className={`flex flex-col items-center py-1 px-2 text-[10px] font-medium transition ${
               activeTab === 'admin'
@@ -370,13 +426,26 @@ export default function App() {
       {/* Loan Detail Modal */}
       {selectedLoan && (
         <LoanDetailModal
-          loan={selectedLoan}
+          loan={loans.find((l) => l.id === selectedLoan.id) || selectedLoan}
+          reminderLogs={reminderLogs}
+          onOpenReminder={(loan) => setReminderLoan(loan)}
           onClose={() => setSelectedLoan(null)}
           onOpenPrint={(loan) => {
             setSelectedLoan(null);
             setPrintLoan(loan);
           }}
           currentUser={currentUser}
+        />
+      )}
+
+      {/* Return Reminder (LINE / SMS) Composer Modal */}
+      {reminderLoan && (
+        <ReturnReminderModal
+          loan={loans.find((l) => l.id === reminderLoan.id) || reminderLoan}
+          reminderLogs={reminderLogs}
+          currentUser={currentUser}
+          systemSettings={systemSettings}
+          onClose={() => setReminderLoan(null)}
         />
       )}
 

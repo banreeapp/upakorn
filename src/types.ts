@@ -99,6 +99,7 @@ export interface LoanRecord {
   caregiverRelation: string;
   caregiverPhone: string;
   caregiverIdCard: string;
+  caregiverLineId?: string;
 
   // Dates & Purpose
   requestDate: string;
@@ -167,4 +168,30 @@ export interface SystemSettings {
   updatedAt: string;
   updatedBy?: string;
 }
+
+export type ReminderChannel = 'line' | 'sms' | 'copy_message' | 'phone';
+
+export type ReminderType = 'upcoming' | 'due_today' | 'overdue' | 'custom';
+
+export interface ReminderLog {
+  id: string;
+  loanId: string;
+  requestNo: string;
+  equipmentId: string;
+  equipmentCode: string;
+  equipmentName: string;
+  patientName: string;
+  caregiverName: string;
+  recipientPhone: string;
+  recipientLineId?: string;
+  channel: ReminderChannel;
+  reminderType: ReminderType;
+  expectedReturnDate: string;
+  message: string;
+  sentBy: string;
+  sentAt: string;
+  status: 'sent' | 'logged';
+  note?: string;
+}
+
 

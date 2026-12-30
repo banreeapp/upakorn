@@ -28,6 +28,9 @@ import {
   SystemSettings,
   MaintenanceLog,
   CalibrationStatus,
+  ReminderLog,
+  ReminderChannel,
+  ReminderType,
 } from '../types';
 
 export const SUPER_ADMIN_UID = 'qhn0gWsCoAoQkCjfTGEA';
@@ -38,6 +41,7 @@ const LOGS_COL = 'auditLogs';
 const ADMINS_COL = 'admins';
 const SETTINGS_COL = 'systemSettings';
 const MAINTENANCE_LOGS_COL = 'maintenanceLogs';
+const REMINDER_LOGS_COL = 'reminderLogs';
 const MAIN_SETTINGS_ID = 'main';
 
 export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
@@ -589,6 +593,11 @@ export async function createLoanRequest(
     if (!newLoan.locationPinnedAt) {
       delete newLoan.locationPinnedAt;
     }
+    if (!newLoan.caregiverLineId || !newLoan.caregiverLineId.trim()) {
+      delete newLoan.caregiverLineId;
+    } else {
+      newLoan.caregiverLineId = newLoan.caregiverLineId.trim().slice(0, 100);
+    }
 
     await setDoc(docRef, newLoan);
 
@@ -778,6 +787,13 @@ export async function updateLoanRecord(
     }
     if ('locationPinnedAt' in updates && !updates.locationPinnedAt) {
       updatePayload.locationPinnedAt = deleteField();
+    }
+    if ('caregiverLineId' in updates) {
+      if (!updates.caregiverLineId || !updates.caregiverLineId.trim()) {
+        updatePayload.caregiverLineId = deleteField();
+      } else {
+        updatePayload.caregiverLineId = updates.caregiverLineId.trim().slice(0, 100);
+      }
     }
 
     await updateDoc(loanRef, updatePayload);
@@ -1085,4 +1101,130 @@ export async function deleteMaintenanceLog(
     handleFirestoreError(error, OperationType.DELETE, `${MAINTENANCE_LOGS_COL}/${log.id}`);
   }
 }
+
+// Subscribe to return due-date reminder history logs (real-time, bounded)
+export function subscribeToReminderLogs(
+  callback: (logs: ReminderLog[]) => void,
+  onSync?: (timestamp: string) => void
+) {
+  const q = query(
+    collection(db, REMINDER_LOGS_COL),
+    orderBy('sentAt', 'desc'),
+    limit(300)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: ReminderLog[] = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ...(docSnap.data() as Omit<ReminderLog, 'id'>),
+      }));
+      callback(items);
+      if (onSync) onSync(new Date().toISOString());
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, REMINDER_LOGS_COL);
+    }
+  );
+}
+
+// Create a return reminder notification record in Firebase Firestore
+export async function addReminderLog(
+  data: {
+    loan: LoanRecord;
+    channel: ReminderChannel;
+    reminderType: ReminderType;
+    message: string;
+    recipientLineId?: string;
+    status?: 'sent' | 'logged';
+    note?: string;
+  },
+  actorName: string
+): Promise<ReminderLog | undefined> {
+  try {
+    const docRef = doc(collection(db, REMINDER_LOGS_COL));
+    const now = new Date().toISOString();
+
+    const payload: ReminderLog = {
+      id: docRef.id,
+      loanId: data.loan.id.slice(0, 128),
+      requestNo: data.loan.requestNo.trim().slice(0, 50),
+      equipmentId: data.loan.equipmentId.slice(0, 128),
+      equipmentCode: data.loan.equipmentCode.trim().slice(0, 50),
+      equipmentName: data.loan.equipmentName.trim().slice(0, 150),
+      patientName: data.loan.patientName.trim().slice(0, 150),
+      caregiverName: data.loan.caregiverName.trim().slice(0, 150),
+      recipientPhone: (data.loan.caregiverPhone || '').trim().slice(0, 30),
+      channel: data.channel,
+      reminderType: data.reminderType,
+      expectedReturnDate: (data.loan.expectedReturnDate || '-').trim().slice(0, 30),
+      message: data.message.trim().slice(0, 1000),
+      sentBy: (actorName || 'เจ้าหน้าที่ อ.ดอนพุด').trim().slice(0, 120),
+      sentAt: now,
+      status: data.status || 'sent',
+    };
+
+    const cleanLineId = (data.recipientLineId ?? data.loan.caregiverLineId ?? '').trim();
+    if (cleanLineId) {
+      payload.recipientLineId = cleanLineId.slice(0, 100);
+    }
+    if (data.note && data.note.trim()) {
+      payload.note = data.note.trim().slice(0, 300);
+    }
+
+    await setDoc(docRef, payload);
+
+    const channelLabelMap: Record<ReminderChannel, string> = {
+      line: 'LINE',
+      sms: 'SMS',
+      copy_message: 'คัดลอกข้อความ',
+      phone: 'โทรศัพท์',
+    };
+
+    await addAuditLog(
+      'แจ้งเตือนกำหนดคืนอุปกรณ์',
+      `คำขอ ${payload.requestNo} (${payload.patientName}) ผ่าน ${channelLabelMap[payload.channel]} · อุปกรณ์ ${payload.equipmentCode}`,
+      actorName,
+      data.loan.id
+    );
+
+    return payload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, REMINDER_LOGS_COL);
+  }
+}
+
+// Save/update caregiver LINE ID on a loan record
+export async function updateLoanCaregiverLineId(
+  loanId: string,
+  lineId: string
+) {
+  try {
+    const loanRef = doc(db, LOANS_COL, loanId);
+    const cleaned = lineId.trim().slice(0, 100);
+    await updateDoc(loanRef, {
+      caregiverLineId: cleaned ? cleaned : deleteField(),
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${LOANS_COL}/${loanId}`);
+  }
+}
+
+// Delete a reminder log entry
+export async function deleteReminderLog(log: ReminderLog, actorName: string) {
+  try {
+    const docRef = doc(db, REMINDER_LOGS_COL, log.id);
+    await deleteDoc(docRef);
+    await addAuditLog(
+      'ลบประวัติการแจ้งเตือนคืน',
+      `คำขอ ${log.requestNo} (${log.patientName}) ช่องทาง ${log.channel}`,
+      actorName,
+      log.loanId
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${REMINDER_LOGS_COL}/${log.id}`);
+  }
+}
+
 

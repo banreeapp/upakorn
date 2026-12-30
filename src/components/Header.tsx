@@ -14,16 +14,18 @@ import {
   Crown,
   Key,
   QrCode,
+  Bell,
 } from 'lucide-react';
 import { AppUser, SystemSettings } from '../types';
 import { SUPER_ADMIN_UID, DEFAULT_SYSTEM_SETTINGS } from '../services/dbService';
 
 interface HeaderProps {
-  activeTab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit' | 'admin';
-  setActiveTab: (tab: 'overview' | 'loans' | 'equipment' | 'new_loan' | 'audit' | 'admin') => void;
+  activeTab: 'overview' | 'loans' | 'equipment' | 'reminders' | 'new_loan' | 'audit' | 'admin';
+  setActiveTab: (tab: 'overview' | 'loans' | 'equipment' | 'reminders' | 'new_loan' | 'audit' | 'admin') => void;
   currentUser: AppUser;
   setCurrentUser: React.Dispatch<React.SetStateAction<AppUser>>;
   pendingCount: number;
+  reminderAlertCount?: number;
   onOpenNewLoan: () => void;
   onOpenScanner: () => void;
   systemSettings?: SystemSettings;
@@ -35,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentUser,
   setCurrentUser,
   pendingCount,
+  reminderAlertCount = 0,
   onOpenNewLoan,
   onOpenScanner,
   systemSettings = DEFAULT_SYSTEM_SETTINGS,
@@ -66,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   interface NavItem {
-    id: 'overview' | 'loans' | 'equipment' | 'audit' | 'admin';
+    id: 'overview' | 'loans' | 'equipment' | 'reminders' | 'audit' | 'admin';
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
@@ -81,6 +84,12 @@ export const Header: React.FC<HeaderProps> = ({
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
     { id: 'equipment', label: 'คลังอุปกรณ์การแพทย์', icon: Package },
+    {
+      id: 'reminders',
+      label: 'แจ้งเตือนคืน',
+      icon: Bell,
+      badge: reminderAlertCount > 0 ? reminderAlertCount : undefined,
+    },
     { id: 'audit', label: 'บันทึก PDPA', icon: Activity },
     { id: 'admin', label: 'ผู้ดูแลระบบ', icon: Crown },
   ];

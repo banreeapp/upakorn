@@ -51,6 +51,7 @@
         "caregiverRelation": { "type": "string", "maxLength": 80 },
         "caregiverPhone": { "type": "string", "maxLength": 30 },
         "caregiverIdCard": { "type": "string", "maxLength": 20 },
+        "caregiverLineId": { "type": "string", "maxLength": 100 },
         "requestDate": { "type": "string" },
         "expectedReturnDate": { "type": "string" },
         "approvedBy": { "type": "string", "maxLength": 100 },
@@ -140,6 +141,32 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "equipmentId", "equipmentCode", "equipmentName", "maintenanceType", "performedDate", "performedBy", "details", "createdAt", "updatedAt"]
+    },
+    "reminderLog": {
+      "title": "ReminderLog",
+      "description": "Return due-date reminder history sent via LINE, SMS, copied message, or phone call",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "loanId": { "type": "string", "maxLength": 128 },
+        "requestNo": { "type": "string", "maxLength": 50 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentCode": { "type": "string", "maxLength": 50 },
+        "equipmentName": { "type": "string", "maxLength": 150 },
+        "patientName": { "type": "string", "maxLength": 150 },
+        "caregiverName": { "type": "string", "maxLength": 150 },
+        "recipientPhone": { "type": "string", "maxLength": 30 },
+        "recipientLineId": { "type": "string", "maxLength": 100 },
+        "channel": { "type": "string", "enum": ["line", "sms", "copy_message", "phone"] },
+        "reminderType": { "type": "string", "enum": ["upcoming", "due_today", "overdue", "custom"] },
+        "expectedReturnDate": { "type": "string", "maxLength": 30 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "sentBy": { "type": "string", "maxLength": 120 },
+        "sentAt": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["sent", "logged"] },
+        "note": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "loanId", "requestNo", "equipmentId", "equipmentCode", "equipmentName", "patientName", "caregiverName", "recipientPhone", "channel", "reminderType", "expectedReturnDate", "message", "sentBy", "sentAt", "status"]
     }
   },
   "firestore": {
@@ -166,6 +193,10 @@
     "/maintenanceLogs/{logId}": {
       "schema": { "$ref": "maintenanceLog" },
       "description": "Collection of maintenance and calibration logs per medical equipment item"
+    },
+    "/reminderLogs/{logId}": {
+      "schema": { "$ref": "reminderLog" },
+      "description": "Collection of return due-date reminders sent to patients or caregivers"
     }
   }
 }
